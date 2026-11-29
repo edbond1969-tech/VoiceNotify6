@@ -3,26 +3,36 @@
     android:layout_width="match_parent"
     android:layout_height="wrap_content"
     android:orientation="horizontal"
-    android:padding="16dp"
-    android:gravity="center_vertical">
+    android:padding="12dp"
+    android:gravity="center_vertical"
+    android:background="?attr/selectableItemBackground">
 
+    <!-- Иконка приложения -->
     <ImageView
-        android:id="@+id/appIcon"
+        android:id="@+id/ivAppIcon"
         android:layout_width="48dp"
         android:layout_height="48dp"
-        android:layout_marginEnd="16dp" />
+        android:scaleType="fitCenter" />
 
+    <!-- Название приложения -->
     <TextView
-        android:id="@+id/appName"
+        android:id="@+id/tvAppName"
         android:layout_width="0dp"
         android:layout_height="wrap_content"
         android:layout_weight="1"
+        android:layout_marginStart="16dp"
+        android:layout_marginEnd="16dp"
         android:textSize="16sp"
-        android:textColor="@android:color/black" />
+        android:textColor="@android:color/black"
+        android:maxLines="1"
+        android:ellipsize="end" />
 
+    <!-- Галочка выбора -->
     <CheckBox
-        android:id="@+id/appCheckbox"
+        android:id="@+id/cbAppSelected"
         android:layout_width="wrap_content"
-        android:layout_height="wrap_content" />
+        android:layout_height="wrap_content"
+        android:clickable="false"
+        android:focusable="false" />
 
 </LinearLayout>

@@ -12,13 +12,14 @@ import androidx.recyclerview.widget.RecyclerView
 class AppListAdapter(
     private val context: Context,
     private val appList: List<AppInfo>,
-    private val onCheckedChange: (String, Boolean) -> Unit
+    private val onCheckedChange: (String, Boolean) -> Unit,
+    private val onLongClick: (AppInfo) -> Unit // ДОБАВИЛИ ОБРАБОТЧИК ДОЛГОГО НАЖАТИЯ
 ) : RecyclerView.Adapter<AppListAdapter.ViewHolder>() {
 
     class ViewHolder(view: View) : RecyclerView.ViewHolder(view) {
-        val icon: ImageView = view.findViewById(R.id.appIcon)
-        val name: TextView = view.findViewById(R.id.appName)
-        val checkBox: CheckBox = view.findViewById(R.id.appCheckbox)
+        val ivIcon: ImageView = view.findViewById(R.id.ivAppIcon)
+        val tvName: TextView = view.findViewById(R.id.tvAppName)
+        val cbSelected: CheckBox = view.findViewById(R.id.cbAppSelected)
     }
 
     override fun onCreateViewHolder(parent: ViewGroup, viewType: Int): ViewHolder {
@@ -29,25 +30,33 @@ class AppListAdapter(
     override fun onBindViewHolder(holder: ViewHolder, position: Int) {
         val app = appList[position]
 
-        // Устанавливаем название
-        holder.name.text = app.appName
+        holder.tvName.text = app.appName
 
-        // Устанавливаем иконку
         try {
             val icon = context.packageManager.getApplicationIcon(app.packageName)
-            holder.icon.setImageDrawable(icon)
+            holder.ivIcon.setImageDrawable(icon)
         } catch (e: Exception) {
-            holder.icon.setImageResource(android.R.drawable.sym_def_app_icon)
+            holder.ivIcon.setImageResource(android.R.drawable.sym_def_app_icon)
         }
 
-        // Убираем старый слушатель, чтобы избежать багов при прокрутке
-        holder.checkBox.setOnCheckedChangeListener(null)
-        holder.checkBox.isChecked = app.isChecked
+        // Убираем старый слушатель перед установкой нового, чтобы избежать багов при переиспользовании
+        holder.cbSelected.setOnCheckedChangeListener(null)
+        holder.cbSelected.isChecked = app.isChecked
 
-        // Добавляем новый слушатель
-        holder.checkBox.setOnCheckedChangeListener { _, isChecked ->
+        holder.cbSelected.setOnCheckedChangeListener { _, isChecked ->
             app.isChecked = isChecked
             onCheckedChange(app.packageName, isChecked)
+        }
+
+        // Обработка обычного клика по всему элементу (переключает галочку)
+        holder.itemView.setOnClickListener {
+            holder.cbSelected.isChecked = !holder.cbSelected.isChecked
+        }
+
+        // ОБРАБОТКА ДОЛГОГО НАЖАТИЯ (для переименования)
+        holder.itemView.setOnLongClickListener {
+            onLongClick(app)
+            true
         }
     }
 

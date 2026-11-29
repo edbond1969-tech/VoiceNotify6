@@ -1,7 +1,12 @@
 package ru.ebond.voicenotify
 
+import android.app.AlertDialog
 import android.content.Context
 import android.os.Bundle
+import android.text.InputType
+import android.widget.EditText
+import android.widget.FrameLayout
+import android.widget.Toast
 import androidx.appcompat.app.AppCompatActivity
 import androidx.recyclerview.widget.LinearLayoutManager
 import androidx.recyclerview.widget.RecyclerView
@@ -14,27 +19,17 @@ class AppListActivity : AppCompatActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-
-        // 1. Скрываем стандартную черную панель, чтобы она не перекрывала экран
         supportActionBar?.hide()
-
-        // 2. Устанавливаем наш новый красивый макет
         setContentView(R.layout.activity_app_list)
 
-        // 3. Загружаем сохраненные настройки
         prefs = getSharedPreferences("VoiceNotifyPrefs", Context.MODE_PRIVATE)
         val savedApps = prefs.getStringSet("enabled_apps", emptySet()) ?: emptySet()
 
-        // 4. Получаем список всех установленных приложений
         val packages = packageManager.getInstalledPackages(0)
         for (pkg in packages) {
-            // Пропускаем наше собственное приложение
             if (pkg.packageName == packageName) continue
-
-            // Безопасно получаем информацию о приложении
             val appInfo = pkg.applicationInfo ?: continue
 
-            // Берем только те приложения, у которых есть иконка (отсеиваем системный мусор)
             if (packageManager.getApplicationIcon(appInfo) != null) {
                 val appName = packageManager.getApplicationLabel(appInfo).toString()
                 val isChecked = savedApps.contains(pkg.packageName)
@@ -42,24 +37,64 @@ class AppListActivity : AppCompatActivity() {
             }
         }
 
-        // 5. Сортируем по алфавиту (по названию)
         appList.sortBy { it.appName }
 
-        // 6. Настраиваем список
         val recyclerView = findViewById<RecyclerView>(R.id.recyclerView)
         recyclerView.layoutManager = LinearLayoutManager(this)
 
-        adapter = AppListAdapter(this, appList) { packageName, isChecked ->
-            // Сохраняем изменения в память при клике на галочку
-            val currentSet = prefs.getStringSet("enabled_apps", emptySet())?.toMutableSet() ?: mutableSetOf()
-            if (isChecked) {
-                currentSet.add(packageName)
-            } else {
-                currentSet.remove(packageName)
+        adapter = AppListAdapter(
+            context = this,
+            appList = appList,
+            onCheckedChange = { packageName, isChecked ->
+                val currentSet = prefs.getStringSet("enabled_apps", emptySet())?.toMutableSet() ?: mutableSetOf()
+                if (isChecked) currentSet.add(packageName) else currentSet.remove(packageName)
+                prefs.edit().putStringSet("enabled_apps", currentSet).apply()
+            },
+            onLongClick = { appInfo ->
+                // Вызываем диалог переименования
+                showRenameDialog(appInfo)
             }
-            prefs.edit().putStringSet("enabled_apps", currentSet).apply()
-        }
+        )
 
         recyclerView.adapter = adapter
+    }
+
+    // ФУНКЦИЯ ДИАЛОГОВОГО ОКНА ДЛЯ ПЕРЕИМЕНОВАНИЯ
+    private fun showRenameDialog(appInfo: AppInfo) {
+        val currentCustomName = prefs.getString("custom_name_${appInfo.packageName}", "") ?: ""
+
+        // Создаем поле ввода с отступами
+        val input = EditText(this)
+        input.setText(currentCustomName)
+        input.hint = "По умолчанию: ${appInfo.appName}"
+        input.inputType = InputType.TYPE_CLASS_TEXT
+
+        val container = FrameLayout(this)
+        val params = FrameLayout.LayoutParams(
+            FrameLayout.LayoutParams.MATCH_PARENT,
+            FrameLayout.LayoutParams.WRAP_CONTENT
+        )
+        params.leftMargin = 60
+        params.rightMargin = 60
+        input.layoutParams = params
+        container.addView(input)
+
+        AlertDialog.Builder(this)
+            .setTitle("Как озвучивать?")
+            .setMessage("Приложение: ${appInfo.appName}\nВведите короткое название (например, ТГ). Очистите поле, чтобы вернуть стандартное.")
+            .setView(container)
+            .setPositiveButton("Сохранить") { _, _ ->
+                val newName = input.text.toString().trim()
+                if (newName.isEmpty()) {
+                    // Если пусто — удаляем кастомное имя
+                    prefs.edit().remove("custom_name_${appInfo.packageName}").apply()
+                } else {
+                    // Сохраняем новое имя
+                    prefs.edit().putString("custom_name_${appInfo.packageName}", newName).apply()
+                }
+                Toast.makeText(this, "Название сохранено", Toast.LENGTH_SHORT).show()
+            }
+            .setNegativeButton("Отмена", null)
+            .show()
     }
 }

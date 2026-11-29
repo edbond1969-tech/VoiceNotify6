@@ -38,11 +38,14 @@
             </intent-filter>
         </activity>
 
-        <!-- ЭКРАН СПИСКА ПРИЛОЖЕНИЙ (его не хватало в логе!) -->
+        <!-- ЭКРАН СПИСКА ВСЕХ ПРИЛОЖЕНИЙ -->
         <activity android:name=".AppListActivity" />
 
         <!-- ЭКРАН НАСТРОЕК ГОЛОСА -->
         <activity android:name=".VoiceSettingsActivity" />
+
+        <!-- НОВЫЙ ЭКРАН: ВЫБРАННЫЕ ПРИЛОЖЕНИЯ -->
+        <activity android:name=".SelectedAppsActivity" />
 
         <!-- 1. Служба-«уши» для перехвата уведомлений -->
         <service
