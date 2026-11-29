@@ -1,5 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
     android:background="@color/vn_bg_canvas"
@@ -13,7 +14,7 @@
         android:orientation="vertical"
         android:paddingHorizontal="20dp"
         android:paddingTop="18dp"
-        android:paddingBottom="16dp">
+        android:paddingBottom="14dp">
 
         <TextView
             android:layout_width="match_parent"
@@ -30,6 +31,21 @@
             android:text="Отметьте источники уведомлений · Удерживайте строку для переименования"
             android:textColor="@color/vn_text_muted"
             android:textSize="13sp" />
+
+        <EditText
+            android:id="@+id/etSearchApps"
+            android:layout_width="match_parent"
+            android:layout_height="46dp"
+            android:layout_marginTop="12dp"
+            android:background="@color/vn_bg_subtle"
+            android:hint="Поиск приложения..."
+            android:imeOptions="actionSearch"
+            android:inputType="text"
+            android:maxLines="1"
+            android:paddingHorizontal="14dp"
+            android:textColor="@color/vn_text_primary"
+            android:textColorHint="@color/vn_text_muted"
+            android:textSize="14sp" />
     </LinearLayout>
 
     <View
@@ -45,4 +61,22 @@
         android:clipToPadding="false"
         android:paddingHorizontal="16dp"
         android:paddingVertical="12dp" />
+
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:background="@color/vn_bg_surface"
+        android:paddingHorizontal="16dp"
+        android:paddingVertical="12dp">
+
+        <com.google.android.material.button.MaterialButton
+            android:id="@+id/btnDoneApps"
+            android:layout_width="match_parent"
+            android:layout_height="52dp"
+            android:text="Готово"
+            android:textAllCaps="false"
+            android:textSize="15sp"
+            app:backgroundTint="@color/vn_accent"
+            app:cornerRadius="14dp" />
+    </LinearLayout>
 </LinearLayout>

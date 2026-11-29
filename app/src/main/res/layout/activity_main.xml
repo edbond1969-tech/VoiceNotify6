@@ -54,7 +54,7 @@
             </LinearLayout>
         </LinearLayout>
 
-        <!-- НОВАЯ КАРТОЧКА: Статус подписки / Пробный период -->
+        <!-- Primary Status & 3-Day Trial Card (compatible with MainActivity.kt) -->
         <com.google.android.material.card.MaterialCardView
             android:id="@+id/cardSubscription"
             android:layout_width="match_parent"
@@ -76,7 +76,7 @@
                     android:id="@+id/tvSubscriptionStatus"
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
-                    android:text="Пробный период"
+                    android:text="Пробный период: 3 дня бесплатно"
                     android:textColor="@color/vn_text_primary"
                     android:textSize="18sp"
                     android:textStyle="bold" />
@@ -86,11 +86,10 @@
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
                     android:layout_marginTop="4dp"
-                    android:text="Осталось 3 дня бесплатного доступа ко всем функциям."
+                    android:text="Все настройки доступны всегда. Без оплаты после 3 дней озвучка приостанавливается."
                     android:textColor="@color/vn_text_secondary"
                     android:textSize="13sp" />
 
-                <!-- Кнопка оплаты (показывается только если нет Pro) -->
                 <com.google.android.material.button.MaterialButton
                     android:id="@+id/btn_buy_pro"
                     android:layout_width="match_parent"
@@ -100,11 +99,10 @@
                     android:textAllCaps="false"
                     app:backgroundTint="@color/vn_accent"
                     app:cornerRadius="12dp" />
-
             </LinearLayout>
         </com.google.android.material.card.MaterialCardView>
 
-        <!-- Navigation Actions -->
+        <!-- Navigation Actions (preserving exact IDs from MainActivity.kt) -->
         <TextView
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
