@@ -1,0 +1,162 @@
+<?xml version="1.0" encoding="utf-8"?>
+<ScrollView xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:background="@color/vn_bg_canvas"
+    android:fillViewport="true"
+    android:fitsSystemWindows="true">
+
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:orientation="vertical"
+        android:paddingHorizontal="20dp"
+        android:paddingTop="24dp"
+        android:paddingBottom="32dp">
+
+        <!-- Header -->
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:gravity="center_vertical"
+            android:orientation="horizontal">
+
+            <com.google.android.material.imageview.ShapeableImageView
+                android:layout_width="44dp"
+                android:layout_height="44dp"
+                android:src="@mipmap/ic_launcher"
+                app:shapeAppearanceOverlay="@style/ShapeAppearance.Material3.Corner.Medium" />
+
+            <LinearLayout
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_marginStart="14dp"
+                android:layout_weight="1"
+                android:orientation="vertical">
+
+                <TextView
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:fontFamily="sans-serif-medium"
+                    android:text="@string/app_name"
+                    android:textColor="@color/vn_text_primary"
+                    android:textSize="20sp"
+                    android:textStyle="bold" />
+
+                <TextView
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="2dp"
+                    android:text="Озвучка источника уведомлений"
+                    android:textColor="@color/vn_text_muted"
+                    android:textSize="13sp" />
+            </LinearLayout>
+        </LinearLayout>
+
+        <!-- Primary Status Card -->
+        <com.google.android.material.card.MaterialCardView
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="24dp"
+            app:cardBackgroundColor="@color/vn_bg_surface"
+            app:cardCornerRadius="20dp"
+            app:cardElevation="0dp"
+            app:strokeColor="@color/vn_border_hairline"
+            app:strokeWidth="1dp">
+
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:orientation="vertical"
+                android:padding="20dp">
+
+                <TextView
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:text="Статус службы"
+                    android:textColor="@color/vn_text_muted"
+                    android:textSize="12sp" />
+
+                <TextView
+                    android:id="@+id/tvStatus"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="6dp"
+                    android:text="Служба активна"
+                    android:textColor="@color/vn_text_primary"
+                    android:textSize="19sp"
+                    android:textStyle="bold" />
+
+                <TextView
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="6dp"
+                    android:text="Очередь сообщений без наложений · Защита от дублей 3 сек"
+                    android:textColor="@color/vn_text_secondary"
+                    android:textSize="13sp" />
+            </LinearLayout>
+        </com.google.android.material.card.MaterialCardView>
+
+        <!-- Navigation Actions (preserving exact IDs from MainActivity.kt) -->
+        <TextView
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="24dp"
+            android:layout_marginBottom="10dp"
+            android:text="Управление"
+            android:textColor="@color/vn_text_muted"
+            android:textSize="13sp"
+            android:textStyle="bold" />
+
+        <com.google.android.material.button.MaterialButton
+            android:id="@+id/btn_app_list"
+            style="@style/Widget.VoiceNotify.ActionRow"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:text="Выбрать приложения для озвучки"
+            app:icon="@android:drawable/ic_menu_agenda"
+            app:iconTint="@color/vn_accent" />
+
+        <com.google.android.material.button.MaterialButton
+            android:id="@+id/btn_selected_apps"
+            style="@style/Widget.VoiceNotify.ActionRow"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="10dp"
+            android:text="Настроить названия (ТГ, ВБ, Сбер)"
+            app:icon="@android:drawable/ic_menu_edit"
+            app:iconTint="@color/vn_accent" />
+
+        <com.google.android.material.button.MaterialButton
+            android:id="@+id/btn_voice_settings"
+            style="@style/Widget.VoiceNotify.ActionRow"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="10dp"
+            android:text="Настройки голоса"
+            app:icon="@android:drawable/ic_btn_speak_now"
+            app:iconTint="@color/vn_accent" />
+
+        <com.google.android.material.button.MaterialButton
+            android:id="@+id/btn_battery_optimization"
+            style="@style/Widget.VoiceNotify.ActionRow"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="10dp"
+            android:text="Отключить оптимизацию батареи"
+            app:icon="@android:drawable/ic_lock_idle_charging"
+            app:iconTint="@color/vn_warning" />
+
+        <com.google.android.material.button.MaterialButton
+            android:id="@+id/btn_user_guide"
+            style="@style/Widget.VoiceNotify.ActionRow"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="10dp"
+            android:text="Инструкция пользователя"
+            app:icon="@android:drawable/ic_menu_help"
+            app:iconTint="@color/vn_accent" />
+
+    </LinearLayout>
+</ScrollView>

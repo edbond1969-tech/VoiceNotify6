@@ -16,111 +16,90 @@ class MainActivity : AppCompatActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
 
-        // 1. Скрываем стандартную черную панель
+        // Скрываем стандартную черную панель
         supportActionBar?.hide()
 
         setContentView(R.layout.activity_main)
 
-        // 2. АВТОМАТИЧЕСКИ ЗАПУСКАЕМ СЛУЖБУ ПРИ ОТКРЫТИИ ПРИЛОЖЕНИЯ
+        // 1. АВТОМАТИЧЕСКИ ЗАПУСКАЕМ СЛУЖБУ
         val serviceIntent = Intent(this, KeepAliveService::class.java)
         ContextCompat.startForegroundService(this, serviceIntent)
 
-        // 3. ПРОВЕРЯЕМ ДОСТУП К УВЕДОМЛЕНИЯМ
+        // 2. ПРОВЕРЯЕМ ДОСТУП К УВЕДОМЛЕНИЯМ
         if (!isNotificationServiceEnabled()) {
             Toast.makeText(this, "Пожалуйста, разрешите доступ к уведомлениям!", Toast.LENGTH_LONG).show()
             startActivity(Intent("android.settings.ACTION_NOTIFICATION_LISTENER_SETTINGS"))
         }
 
-        // 4. Кнопка перехода к списку ВСЕХ приложений
+        // 3. Кнопки перехода по экранам
         findViewById<Button>(R.id.btn_app_list).setOnClickListener {
             startActivity(Intent(this, AppListActivity::class.java))
         }
 
-        // 5. Кнопка перехода к списку ВЫБРАННЫХ приложений
         findViewById<Button>(R.id.btn_selected_apps).setOnClickListener {
             startActivity(Intent(this, SelectedAppsActivity::class.java))
         }
 
-        // 6. Кнопка настроек голоса
         findViewById<Button>(R.id.btn_voice_settings).setOnClickListener {
             startActivity(Intent(this, VoiceSettingsActivity::class.java))
         }
 
-        // 7. Универсальная кнопка отключения оптимизации батареи
+        findViewById<Button>(R.id.btn_user_guide).setOnClickListener {
+            startActivity(Intent(this, UserGuideActivity::class.java))
+        }
+
+        // 4. Кнопка батареи
         findViewById<Button>(R.id.btn_battery_optimization).setOnClickListener {
             showBatteryOptimizationDialog()
         }
     }
 
     // =========================================================================
-    // ДИАЛОГОВОЕ ОКНО С ИНСТРУКЦИЕЙ ДЛЯ БАТАРЕИ
+    // ДИАЛОГОВОЕ ОКНО ДЛЯ БАТАРЕИ
     // =========================================================================
     private fun showBatteryOptimizationDialog() {
-        val builder = AlertDialog.Builder(this)
-        builder.setTitle("Важно для стабильной работы!")
-        builder.setMessage(
-            "Чтобы приложение не переставало читать уведомления, когда телефон находится в кармане, ему нужна фоновая активность.\n\n" +
-                    "👉 Инструкция для разных телефонов:\n" +
-                    "• Xiaomi / Redmi: Настройки -> Приложения -> VoiceNotify -> Автозапуск.\n" +
-                    "• Realme / Oppo: Настройки -> Батарея -> Оптимизация -> VoiceNotify -> Не оптимизировать.\n" +
-                    "• Huawei / Honor: Настройки -> Батарея -> Запуск приложений -> VoiceNotify (управлять вручную).\n" +
-                    "• Samsung: Настройки -> Уход за устройством -> Батарея -> Ограничения фоновой активности.\n\n" +
-                    "Нажмите «Перейти в настройки», чтобы открыть экран приложения."
-        )
-
-        // Кнопка "Перейти в настройки"
-        builder.setPositiveButton("Перейти в настройки") { _, _ ->
-            openBatterySettingsUniversal()
-        }
-
-        // Кнопка "Понятно"
-        builder.setNegativeButton("Понятно", null)
-
-        builder.show()
+        AlertDialog.Builder(this)
+            .setTitle("Важно для стабильной работы!")
+            .setMessage(
+                "Чтобы приложение не переставало читать уведомления, когда телефон в кармане, ему нужна фоновая активность.\n\n" +
+                        "👉 Инструкция для разных телефонов:\n" +
+                        "• Xiaomi / Redmi: Настройки -> Приложения -> VoiceNotify -> Автозапуск.\n" +
+                        "• Realme / Oppo: Настройки -> Батарея -> Оптимизация -> VoiceNotify -> Не оптимизировать.\n" +
+                        "• Huawei / Honor: Настройки -> Батарея -> Запуск приложений -> VoiceNotify.\n" +
+                        "• Samsung: Настройки -> Уход за устройством -> Батарея -> Ограничения.\n\n" +
+                        "Нажмите «Перейти в настройки», чтобы открыть экран приложения."
+            )
+            .setPositiveButton("Перейти в настройки") { _, _ -> openBatterySettingsUniversal() }
+            .setNegativeButton("Понятно", null)
+            .show()
     }
 
-    // =========================================================================
-    // УНИВЕРСАЛЬНЫЙ ПЕРЕХОД В НАСТРОЙКИ (Работает на всех телефонах)
-    // =========================================================================
     private fun openBatterySettingsUniversal() {
-        // ПОПЫТКА 1: Экран "Информация о приложении" (Работает на 100% телефонов, включая Realme)
         try {
             val intent = Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS)
             intent.data = Uri.parse("package:$packageName")
             startActivity(intent)
             return
-        } catch (e: Exception) {
-            // Если не вышло, пробуем следующий способ
-        }
+        } catch (e: Exception) {}
 
-        // ПОПЫТКА 2: Прямой запрос на отключение оптимизации (Для чистого Android)
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
             try {
                 val intent = Intent(Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS)
                 intent.data = Uri.parse("package:$packageName")
                 startActivity(intent)
                 return
-            } catch (e: Exception) {
-                // Если не вышло, пробуем следующий способ
-            }
+            } catch (e: Exception) {}
         }
 
-        // ПОПЫТКА 3: Общий список настроек батареи
         try {
-            val intent = Intent(Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS)
-            startActivity(intent)
+            startActivity(Intent(Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS))
             return
-        } catch (e: Exception) {
-            // Если вообще ничего не работает
-        }
+        } catch (e: Exception) {}
 
-        // ЕСЛИ ВСЁ УПАЛО
-        Toast.makeText(this, "Не удалось открыть настройки автоматически. Пожалуйста, найдите VoiceNotify в настройках телефона вручную.", Toast.LENGTH_LONG).show()
+        Toast.makeText(this, "Найдите VoiceNotify в настройках телефона вручную.", Toast.LENGTH_LONG).show()
     }
 
-    // =========================================================================
-    // Вспомогательная функция: проверяет, включен ли доступ к уведомлениям
-    // =========================================================================
+    // Проверка разрешения на уведомления
     private fun isNotificationServiceEnabled(): Boolean {
         val pkgName = packageName
         val flat = Settings.Secure.getString(contentResolver, "enabled_notification_listeners")

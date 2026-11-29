@@ -1,6 +1,4 @@
-<?xml version="1.0" encoding="utf-8"?>
 <resources xmlns:tools="http://schemas.android.com/tools">
-
     <style name="Theme.VoiceNotify" parent="Theme.Material3.DayNight.NoActionBar">
         <item name="colorPrimary">@color/vn_accent</item>
         <item name="colorOnPrimary">@color/white</item>
@@ -24,5 +22,4 @@
         <item name="strokeWidth">1dp</item>
         <item name="cornerRadius">16dp</item>
     </style>
-
 </resources>

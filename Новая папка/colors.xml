@@ -1,0 +1,28 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Canvas & Surfaces (Light) -->
+    <color name="vn_bg_canvas">#F6F7F9</color>
+    <color name="vn_bg_surface">#FFFFFF</color>
+    <color name="vn_bg_subtle">#EEF1F5</color>
+    <color name="vn_border_hairline">#E4E7EC</color>
+
+    <!-- Typography (Light) -->
+    <color name="vn_text_primary">#101828</color>
+    <color name="vn_text_secondary">#475467</color>
+    <color name="vn_text_muted">#667085</color>
+
+    <!-- Acoustic Cobalt Accent (10%) -->
+    <color name="vn_accent">#2563EB</color>
+    <color name="vn_accent_pressed">#1D4ED8</color>
+    <color name="vn_accent_tint">#EFF4FF</color>
+
+    <!-- Semantic Status -->
+    <color name="vn_success">#059669</color>
+    <color name="vn_success_tint">#ECFDF5</color>
+    <color name="vn_warning">#D97706</color>
+    <color name="vn_warning_tint">#FFFBEB</color>
+
+    <!-- Compatibility aliases -->
+    <color name="black">#101828</color>
+    <color name="white">#FFFFFF</color>
+</resources>
