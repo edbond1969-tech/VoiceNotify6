@@ -11,7 +11,8 @@ import androidx.recyclerview.widget.RecyclerView
 class SelectedAppsAdapter(
     private val context: Context,
     private val appList: List<AppInfo>,
-    private val onEditClick: (AppInfo) -> Unit
+    private val onEditClick: (AppInfo) -> Unit,
+    private val onPlayClick: (AppInfo) -> Unit // ДОБАВИЛИ ОБРАБОТЧИК ДЛЯ ДИНАМИКА
 ) : RecyclerView.Adapter<SelectedAppsAdapter.ViewHolder>() {
 
     class ViewHolder(view: View) : RecyclerView.ViewHolder(view) {
@@ -19,6 +20,7 @@ class SelectedAppsAdapter(
         val tvOriginalName: TextView = view.findViewById(R.id.tvOriginalName)
         val tvCustomName: TextView = view.findViewById(R.id.tvCustomName)
         val btnEdit: ImageView = view.findViewById(R.id.btnEditName)
+        val btnPlay: ImageView = view.findViewById(R.id.btnPlaySound) // Находим кнопку динамика
     }
 
     override fun onCreateViewHolder(parent: ViewGroup, viewType: Int): ViewHolder {
@@ -49,8 +51,14 @@ class SelectedAppsAdapter(
             holder.ivIcon.setImageResource(android.R.drawable.sym_def_app_icon)
         }
 
+        // Клик по карандашу
         holder.btnEdit.setOnClickListener {
             onEditClick(app)
+        }
+
+        // Клик по динамику
+        holder.btnPlay.setOnClickListener {
+            onPlayClick(app)
         }
     }
 

@@ -141,6 +141,17 @@
             app:cornerRadius="14dp"
             app:strokeColor="@color/vn_accent" />
 
+        <!-- НОВАЯ КНОПКА ДЛЯ СКАЧИВАНИЯ ГОЛОСОВ - ID: btn_download_voices -->
+        <com.google.android.material.button.MaterialButton
+            android:id="@+id/btn_download_voices"
+            style="@style/Widget.Material3.Button.TextButton"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="8dp"
+            android:text="Скачать голоса для телефона"
+            android:textColor="@color/vn_accent"
+            android:textAllCaps="false" />
+
         <com.google.android.material.button.MaterialButton
             android:id="@+id/btnSaveSettings"
             android:layout_width="match_parent"

@@ -52,16 +52,18 @@
                 android:textSize="13sp" />
         </LinearLayout>
 
+        <!-- Кнопка прослушивания (Динамик) - ID: btnPlaySound -->
         <ImageView
-            android:id="@+id/btnSpeakName"
+            android:id="@+id/btnPlaySound"
             android:layout_width="44dp"
             android:layout_height="44dp"
             android:background="?attr/selectableItemBackgroundBorderless"
-            android:contentDescription="Прослушать название"
+            android:contentDescription="Прослушать"
             android:padding="10dp"
             android:src="@android:drawable/ic_lock_silent_mode_off"
             app:tint="@color/vn_accent" />
 
+        <!-- Кнопка редактирования (Карандаш) - ID: btnEditName -->
         <ImageView
             android:id="@+id/btnEditName"
             android:layout_width="44dp"

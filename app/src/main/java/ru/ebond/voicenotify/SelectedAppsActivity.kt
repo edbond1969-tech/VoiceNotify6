@@ -29,9 +29,20 @@ class SelectedAppsActivity : AppCompatActivity() {
         val recyclerView = findViewById<RecyclerView>(R.id.recyclerViewSelected)
         recyclerView.layoutManager = LinearLayoutManager(this)
 
-        adapter = SelectedAppsAdapter(this, appList) { appInfo ->
-            showRenameDialog(appInfo)
-        }
+        adapter = SelectedAppsAdapter(
+            context = this,
+            appList = appList,
+            onEditClick = { appInfo -> showRenameDialog(appInfo) },
+            onPlayClick = { appInfo ->
+                // Логика прослушивания
+                val customName = prefs.getString("custom_name_${appInfo.packageName}", null)
+                val textToSpeak = if (!customName.isNullOrBlank()) customName else appInfo.appName
+
+                // Вызываем TTS из нашего Application класса
+                (application as VoiceNotifyApp).speakAppName(textToSpeak)
+                Toast.makeText(this, "Озвучиваем: $textToSpeak", Toast.LENGTH_SHORT).show()
+            }
+        )
         recyclerView.adapter = adapter
     }
 
