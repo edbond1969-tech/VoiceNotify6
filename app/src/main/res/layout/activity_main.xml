@@ -54,7 +54,7 @@
             </LinearLayout>
         </LinearLayout>
 
-        <!-- Primary Status & 3-Day Trial Card (compatible with MainActivity.kt) -->
+        <!-- Primary Status & 3-Day Trial Card -->
         <com.google.android.material.card.MaterialCardView
             android:id="@+id/cardSubscription"
             android:layout_width="match_parent"
@@ -102,7 +102,7 @@
             </LinearLayout>
         </com.google.android.material.card.MaterialCardView>
 
-        <!-- Navigation Actions (preserving exact IDs from MainActivity.kt) -->
+        <!-- Navigation Actions -->
         <TextView
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
@@ -140,6 +140,16 @@
             android:layout_marginTop="10dp"
             android:text="Настройки голоса"
             app:icon="@android:drawable/ic_btn_speak_now"
+            app:iconTint="@color/vn_accent" />
+
+        <com.google.android.material.button.MaterialButton
+            android:id="@+id/btn_audio_quiet"
+            style="@style/Widget.VoiceNotify.ActionRow"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="10dp"
+            android:text="Наушники и тихие часы"
+            app:icon="@android:drawable/ic_lock_silent_mode_off"
             app:iconTint="@color/vn_accent" />
 
         <com.google.android.material.button.MaterialButton

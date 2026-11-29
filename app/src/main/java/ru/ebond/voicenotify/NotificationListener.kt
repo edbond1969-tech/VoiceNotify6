@@ -2,13 +2,17 @@ package ru.ebond.voicenotify
 
 import android.app.Notification
 import android.content.Context
+import android.content.SharedPreferences
+import android.media.AudioDeviceInfo
+import android.media.AudioManager
+import android.os.Build
 import android.service.notification.NotificationListenerService
 import android.service.notification.StatusBarNotification
 import android.util.Log
+import java.util.Calendar
 
 class NotificationListener : NotificationListenerService() {
 
-    // Переменные для защиты от дублей (когда система шлет 2-3 уведомления подряд)
     private var lastSpokenPackage: String? = null
     private var lastSpokenTime: Long = 0
 
@@ -16,58 +20,108 @@ class NotificationListener : NotificationListenerService() {
         super.onNotificationPosted(sbn)
         sbn ?: return
 
-        // 1. Получаем пакет приложения-источника (например, com.whatsapp)
         val packageName = sbn.packageName ?: return
-
-        // 2. Игнорируем наши собственные уведомления и системные
         if (packageName == this.packageName || packageName == "android") return
-
-        // 3. Игнорируем "постоянные" уведомления (музыка, скачивание файлов, навигация)
         if ((sbn.notification.flags and Notification.FLAG_ONGOING_EVENT) != 0) return
 
-        // 4. ЗАЩИТА ОТ ДУБЛЕЙ: Если это же приложение прислало уведомление менее 3 секунд назад — игнорируем
         val currentTime = System.currentTimeMillis()
         if (packageName == lastSpokenPackage && (currentTime - lastSpokenTime) < 3000) {
             return
         }
 
-        // 5. Проверяем, включено ли это приложение в настройках (галочка)
         val prefs = getSharedPreferences("VoiceNotifyPrefs", Context.MODE_PRIVATE)
-        val enabledApps = prefs.getStringSet("enabled_apps", emptySet()) ?: emptySet()
 
-        // Если приложения нет в списке разрешенных, выходим и ничего не озвучиваем
+        // 1. Проверка 3-дневного триала / Pro
+        if (!isTrialOrProActive(this, prefs)) {
+            Log.d("VoiceNotify", "3-дневный триал завершён: без оплаты не озвучиваем")
+            return
+        }
+
+        // 2. Проверка списка выбранных приложений
+        val enabledApps = prefs.getStringSet("enabled_apps", emptySet()) ?: emptySet()
         if (!enabledApps.contains(packageName)) {
             return
         }
 
-        // 6. Получаем правильное название (кастомное, из словаря или системное)
-        val appName = getAppNameFromPackage(packageName)
+        // 3. Проверка режима наушников
+        val audioRule = prefs.getString("audio_route_rule", "all") ?: "all"
+        if (!isAudioRouteAllowed(this, audioRule)) {
+            Log.d("VoiceNotify", "Пропуск: не выполнены условия наушников ($audioRule)")
+            return
+        }
 
-        // Запоминаем, что мы только что озвучили это приложение
+        // 4. Проверка тихих часов
+        if (isInQuietHours(prefs)) {
+            Log.d("VoiceNotify", "Пропуск: сейчас тихие часы")
+            return
+        }
+
+        val appName = getAppNameFromPackage(packageName)
         lastSpokenPackage = packageName
         lastSpokenTime = currentTime
-
         Log.d("VoiceNotify", "Пришло уведомление от: $appName ($packageName)")
 
-        // 7. Отправляем название в TTS-движок
         (application as VoiceNotifyApp).speakAppName(appName)
     }
 
-    /**
-     * Превращает имя пакета в читаемое имя.
-     * Сначала проверяет кастомное имя, затем встроенный словарь, затем системное.
-     */
+    private fun isTrialOrProActive(context: Context, prefs: SharedPreferences): Boolean {
+        if (prefs.getBoolean("is_pro", false) || TrialManager.isPro(context)) return true
+        var firstLaunch = prefs.getLong("first_launch_time", 0L)
+        if (firstLaunch == 0L) {
+            firstLaunch = System.currentTimeMillis()
+            prefs.edit().putLong("first_launch_time", firstLaunch).apply()
+        }
+        val daysPassed = (System.currentTimeMillis() - firstLaunch) / (1000L * 60L * 60L * 24L)
+        return daysPassed < 3L
+    }
+
+    private fun isAudioRouteAllowed(context: Context, rule: String): Boolean {
+        if (rule == "all") return true
+        val audioManager = context.getSystemService(Context.AUDIO_SERVICE) as AudioManager
+        val outputs = audioManager.getDevices(AudioManager.GET_DEVICES_OUTPUTS)
+
+        val hasBluetooth = outputs.any {
+            it.type == AudioDeviceInfo.TYPE_BLUETOOTH_A2DP ||
+                    it.type == AudioDeviceInfo.TYPE_BLUETOOTH_SCO ||
+                    (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S && it.type == AudioDeviceInfo.TYPE_BLE_HEADSET)
+        }
+        val hasWired = outputs.any {
+            it.type == AudioDeviceInfo.TYPE_WIRED_HEADSET ||
+                    it.type == AudioDeviceInfo.TYPE_WIRED_HEADPHONES ||
+                    it.type == AudioDeviceInfo.TYPE_USB_HEADSET
+        }
+
+        return when (rule) {
+            "bluetooth_only" -> hasBluetooth
+            "headphones_only" -> hasBluetooth || hasWired
+            else -> true
+        }
+    }
+
+    private fun isInQuietHours(prefs: SharedPreferences): Boolean {
+        if (!prefs.getBoolean("quiet_enabled", false)) return false
+        val startMin = prefs.getInt("quiet_start_min", 23 * 60)
+        val endMin = prefs.getInt("quiet_end_min", 7 * 60)
+        if (startMin == endMin) return false
+
+        val cal = Calendar.getInstance()
+        val nowMin = cal.get(Calendar.HOUR_OF_DAY) * 60 + cal.get(Calendar.MINUTE)
+        return if (startMin < endMin) {
+            nowMin in startMin until endMin
+        } else {
+            nowMin >= startMin || nowMin < endMin
+        }
+    }
+
     private fun getAppNameFromPackage(packageName: String): String {
-        // 1. СНАЧАЛА ПРОВЕРЯЕМ КАСТОМНОЕ ИМЯ (то, что ввел пользователь)
         val prefs = getSharedPreferences("VoiceNotifyPrefs", Context.MODE_PRIVATE)
         val customName = prefs.getString("custom_name_$packageName", null)
         if (!customName.isNullOrBlank()) {
             return customName
         }
 
-        // 2. ЕСЛИ НЕТ, ПРОВЕРЯЕМ ВСТРОЕННЫЙ СЛОВАРЬ
         val russianNames = mapOf(
-            "ru.oneme.app" to "Макс",            // Мессенджер MAX (VK)
+            "ru.oneme.app" to "Макс",
             "com.whatsapp" to "Ватсап",
             "org.telegram.messenger" to "Телеграм",
             "com.vkontakte.android" to "ВКонтакте",
@@ -82,17 +136,14 @@ class NotificationListener : NotificationListenerService() {
             "ru.ozon.app.android" to "Озон",
             "com.wildberries.ru" to "Вайлдберриз"
         )
-
         if (russianNames.containsKey(packageName)) {
             return russianNames[packageName]!!
         }
 
-        // 3. ЕСЛИ НИЧЕГО НЕ НАШЛИ, БЕРЕМ СИСТЕМНОЕ ИМЯ
         return try {
             val appInfo = packageManager.getApplicationInfo(packageName, 0)
             packageManager.getApplicationLabel(appInfo).toString()
         } catch (e: Exception) {
-            // Если не получилось, возвращаем сам пакет
             packageName
         }
     }

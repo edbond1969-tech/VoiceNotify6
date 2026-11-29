@@ -7,7 +7,9 @@
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_SPECIAL_USE" />
     <uses-permission android:name="android.permission.REQUEST_IGNORE_BATTERY_OPTIMIZATIONS" />
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
-    <uses-permission android:name="android.permission.QUERY_ALL_PACKAGES" tools:ignore="QueryAllPackagesPermission" />
+    <uses-permission
+        android:name="android.permission.QUERY_ALL_PACKAGES"
+        tools:ignore="QueryAllPackagesPermission" />
 
     <application
         android:name=".VoiceNotifyApp"
@@ -35,15 +37,17 @@
 
         <activity android:name=".AppListActivity" />
         <activity android:name=".VoiceSettingsActivity" />
+        <activity
+            android:name=".AudioQuietActivity"
+            android:exported="false" />
         <activity android:name=".SelectedAppsActivity" />
-        <!-- Новый экран инструкции -->
         <activity android:name=".UserGuideActivity" />
 
         <service
             android:name=".NotificationListener"
+            android:exported="true"
             android:label="Служба озвучки уведомлений"
-            android:permission="android.permission.BIND_NOTIFICATION_LISTENER_SERVICE"
-            android:exported="true">
+            android:permission="android.permission.BIND_NOTIFICATION_LISTENER_SERVICE">
             <intent-filter>
                 <action android:name="android.service.notification.NotificationListenerService" />
             </intent-filter>
@@ -57,6 +61,5 @@
                 android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE"
                 android:value="Обеспечение стабильной работы службы озвучивания уведомлений" />
         </service>
-
     </application>
 </manifest>
