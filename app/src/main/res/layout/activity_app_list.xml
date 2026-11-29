@@ -7,6 +7,7 @@
     android:fitsSystemWindows="true"
     android:orientation="vertical">
 
+    <!-- Шапка экрана -->
     <LinearLayout
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
@@ -14,7 +15,7 @@
         android:orientation="vertical"
         android:paddingHorizontal="20dp"
         android:paddingTop="18dp"
-        android:paddingBottom="14dp">
+        android:paddingBottom="16dp">
 
         <TextView
             android:layout_width="match_parent"
@@ -28,24 +29,33 @@
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:layout_marginTop="4dp"
-            android:text="Отметьте источники уведомлений · Удерживайте строку для переименования"
+            android:text="Отметьте источники уведомлений"
             android:textColor="@color/vn_text_muted"
             android:textSize="13sp" />
 
-        <EditText
-            android:id="@+id/etSearchApps"
+        <!-- Поле поиска -->
+        <com.google.android.material.textfield.TextInputLayout
+            style="@style/Widget.Material3.TextInputLayout.OutlinedBox"
             android:layout_width="match_parent"
-            android:layout_height="46dp"
+            android:layout_height="wrap_content"
             android:layout_marginTop="12dp"
-            android:background="@color/vn_bg_subtle"
             android:hint="Поиск приложения..."
-            android:imeOptions="actionSearch"
-            android:inputType="text"
-            android:maxLines="1"
-            android:paddingHorizontal="14dp"
-            android:textColor="@color/vn_text_primary"
-            android:textColorHint="@color/vn_text_muted"
-            android:textSize="14sp" />
+            app:boxCornerRadiusBottomEnd="12dp"
+            app:boxCornerRadiusBottomStart="12dp"
+            app:boxCornerRadiusTopEnd="12dp"
+            app:boxCornerRadiusTopStart="12dp"
+            app:boxStrokeColor="@color/vn_accent"
+            app:startIconDrawable="@android:drawable/ic_menu_search"
+            app:startIconTint="@color/vn_text_muted">
+
+            <com.google.android.material.textfield.TextInputEditText
+                android:id="@+id/etSearch"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:inputType="text"
+                android:maxLines="1" />
+        </com.google.android.material.textfield.TextInputLayout>
+
     </LinearLayout>
 
     <View
@@ -53,6 +63,7 @@
         android:layout_height="1dp"
         android:background="@color/vn_border_hairline" />
 
+    <!-- Список приложений (занимает всё свободное место) -->
     <androidx.recyclerview.widget.RecyclerView
         android:id="@+id/recyclerView"
         android:layout_width="match_parent"
@@ -62,20 +73,21 @@
         android:paddingHorizontal="16dp"
         android:paddingVertical="12dp" />
 
+    <!-- Блок с кнопкой внизу экрана -->
     <LinearLayout
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
         android:background="@color/vn_bg_surface"
-        android:paddingHorizontal="16dp"
-        android:paddingVertical="12dp">
+        android:orientation="vertical"
+        android:padding="16dp">
 
         <com.google.android.material.button.MaterialButton
-            android:id="@+id/btnDoneApps"
+            android:id="@+id/btn_done"
             android:layout_width="match_parent"
-            android:layout_height="52dp"
+            android:layout_height="54dp"
             android:text="Готово"
             android:textAllCaps="false"
-            android:textSize="15sp"
+            android:textSize="16sp"
             app:backgroundTint="@color/vn_accent"
             app:cornerRadius="14dp" />
     </LinearLayout>
