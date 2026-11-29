@@ -1,0 +1,60 @@
+package ru.ebond.voicenotify
+
+import android.content.Intent
+import android.net.Uri
+import android.os.Build
+import android.os.Bundle
+import android.provider.Settings
+import android.widget.Button
+import android.widget.Toast
+import androidx.appcompat.app.AppCompatActivity
+import androidx.core.content.ContextCompat
+
+class MainActivity : AppCompatActivity() {
+
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        setContentView(R.layout.activity_main)
+
+        // 1. АВТОМАТИЧЕСКИ ЗАПУСКАЕМ СЛУЖБУ ПРИ ОТКРЫТИИ ПРИЛОЖЕНИЯ
+        val serviceIntent = Intent(this, KeepAliveService::class.java)
+        ContextCompat.startForegroundService(this, serviceIntent)
+
+        // 2. ПРОВЕРЯЕМ ДОСТУП К УВЕДОМЛЕНИЯМ
+        if (!isNotificationServiceEnabled()) {
+            Toast.makeText(this, "Пожалуйста, разрешите доступ к уведомлениям!", Toast.LENGTH_LONG).show()
+            startActivity(Intent("android.settings.ACTION_NOTIFICATION_LISTENER_SETTINGS"))
+        }
+
+        // 3. Кнопка перехода к списку приложений
+        findViewById<Button>(R.id.btn_app_list).setOnClickListener {
+            startActivity(Intent(this, AppListActivity::class.java))
+        }
+
+        // 4. НОВОЕ: Кнопка настроек голоса
+        findViewById<Button>(R.id.btn_voice_settings).setOnClickListener {
+            // Переходим на экран настроек голоса
+            try {
+                startActivity(Intent(this, VoiceSettingsActivity::class.java))
+            } catch (e: Exception) {
+                Toast.makeText(this, "Ошибка: экран настроек не найден", Toast.LENGTH_SHORT).show()
+            }
+        }
+
+        // 5. Кнопка отключения оптимизации батареи
+        findViewById<Button>(R.id.btn_battery_optimization).setOnClickListener {
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
+                val intent = Intent(Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS)
+                intent.data = Uri.parse("package:$packageName")
+                startActivity(intent)
+            }
+        }
+    }
+
+    // Вспомогательная функция: проверяет, включен ли доступ к уведомлениям
+    private fun isNotificationServiceEnabled(): Boolean {
+        val pkgName = packageName
+        val flat = Settings.Secure.getString(contentResolver, "enabled_notification_listeners")
+        return flat != null && flat.contains(pkgName)
+    }
+}

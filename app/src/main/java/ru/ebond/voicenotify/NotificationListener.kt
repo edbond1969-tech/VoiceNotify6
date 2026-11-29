@@ -1,0 +1,74 @@
+package ru.ebond.voicenotify
+
+import android.content.Context
+import android.service.notification.NotificationListenerService
+import android.service.notification.StatusBarNotification
+import android.util.Log
+
+class NotificationListener : NotificationListenerService() {
+
+    override fun onNotificationPosted(sbn: StatusBarNotification?) {
+        super.onNotificationPosted(sbn)
+        sbn ?: return
+
+        // 1. Получаем пакет приложения-источника (например, com.whatsapp)
+        val packageName = sbn.packageName ?: return
+
+        // 2. Игнорируем наши собственные уведомления и системные
+        if (packageName == this.packageName || packageName == "android") return
+
+        // 3. Проверяем, включено ли это приложение в настройках (галочка)
+        val prefs = getSharedPreferences("VoiceNotifyPrefs", Context.MODE_PRIVATE)
+        val enabledApps = prefs.getStringSet("enabled_apps", emptySet()) ?: emptySet()
+
+        // Если приложения нет в списке разрешенных, выходим и ничего не озвучиваем
+        if (!enabledApps.contains(packageName)) {
+            return
+        }
+
+        // 4. Превращаем пакет в понятное русское название
+        val appName = getAppNameFromPackage(packageName)
+
+        Log.d("VoiceNotify", "Пришло уведомление от: $appName ($packageName)")
+
+        // 5. Отправляем название в TTS-движок
+        (application as VoiceNotifyApp).speakAppName(appName)
+    }
+
+    /**
+     * Превращает имя пакета (com.whatsapp) в читаемое имя (Ватсап).
+     * Сначала пробуем наш словарь, затем - системное название.
+     */
+    private fun getAppNameFromPackage(packageName: String): String {
+        // НАШ СЛОВАРЬ ДЛЯ ПРАВИЛЬНОГО ПРОИЗНОШЕНИЯ
+        val russianNames = mapOf(
+            "ru.oneme.app" to "Макс",            // Мессенджер MAX (VK)
+            "com.whatsapp" to "Ватсап",
+            "org.telegram.messenger" to "Телеграм",
+            "com.vkontakte.android" to "ВКонтакте",
+            "ru.sberbankmobile" to "Сбер",
+            "com.google.android.gm" to "Джимейл",
+            "ru.yandex.searchplugin" to "Яндекс",
+            "com.yandex.browser" to "Яндекс Браузер",
+            "com.instagram.android" to "Инстаграм",
+            "com.android.vending" to "Плей Маркет",
+            "com.google.android.youtube" to "Ютуб",
+            "com.spotify.music" to "Спотифай",
+            "ru.ozon.app.android" to "Озон",
+            "com.wildberries.ru" to "Вайлдберриз"
+        )
+
+        if (russianNames.containsKey(packageName)) {
+            return russianNames[packageName]!!
+        }
+
+        // Если приложения нет в словаре, спрашиваем у системы
+        return try {
+            val appInfo = packageManager.getApplicationInfo(packageName, 0)
+            packageManager.getApplicationLabel(appInfo).toString()
+        } catch (e: Exception) {
+            // Если не получилось, возвращаем сам пакет
+            packageName
+        }
+    }
+}
