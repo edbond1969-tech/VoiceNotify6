@@ -1,11 +1,16 @@
 package ru.ebond.voicenotify
 
+import android.app.Notification
 import android.content.Context
 import android.service.notification.NotificationListenerService
 import android.service.notification.StatusBarNotification
 import android.util.Log
 
 class NotificationListener : NotificationListenerService() {
+
+    // Переменные для защиты от дублей (когда система шлет 2-3 уведомления подряд)
+    private var lastSpokenPackage: String? = null
+    private var lastSpokenTime: Long = 0
 
     override fun onNotificationPosted(sbn: StatusBarNotification?) {
         super.onNotificationPosted(sbn)
@@ -17,7 +22,16 @@ class NotificationListener : NotificationListenerService() {
         // 2. Игнорируем наши собственные уведомления и системные
         if (packageName == this.packageName || packageName == "android") return
 
-        // 3. Проверяем, включено ли это приложение в настройках (галочка)
+        // 3. Игнорируем "постоянные" уведомления (музыка, скачивание файлов, навигация)
+        if ((sbn.notification.flags and Notification.FLAG_ONGOING_EVENT) != 0) return
+
+        // 4. ЗАЩИТА ОТ ДУБЛЕЙ: Если это же приложение прислало уведомление менее 3 секунд назад — игнорируем
+        val currentTime = System.currentTimeMillis()
+        if (packageName == lastSpokenPackage && (currentTime - lastSpokenTime) < 3000) {
+            return
+        }
+
+        // 5. Проверяем, включено ли это приложение в настройках (галочка)
         val prefs = getSharedPreferences("VoiceNotifyPrefs", Context.MODE_PRIVATE)
         val enabledApps = prefs.getStringSet("enabled_apps", emptySet()) ?: emptySet()
 
@@ -26,12 +40,16 @@ class NotificationListener : NotificationListenerService() {
             return
         }
 
-        // 4. Превращаем пакет в понятное русское название
+        // 6. Превращаем пакет в понятное русское название
         val appName = getAppNameFromPackage(packageName)
+
+        // Запоминаем, что мы только что озвучили это приложение
+        lastSpokenPackage = packageName
+        lastSpokenTime = currentTime
 
         Log.d("VoiceNotify", "Пришло уведомление от: $appName ($packageName)")
 
-        // 5. Отправляем название в TTS-движок
+        // 7. Отправляем название в TTS-движок
         (application as VoiceNotifyApp).speakAppName(appName)
     }
 

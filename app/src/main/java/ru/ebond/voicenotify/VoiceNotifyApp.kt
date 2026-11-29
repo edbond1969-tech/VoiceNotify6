@@ -11,30 +11,58 @@ class VoiceNotifyApp : Application(), TextToSpeech.OnInitListener {
     private var tts: TextToSpeech? = null
     private var isTtsReady = false
 
+    // Флаг, чтобы не уйти в бесконечный цикл попыток инициализации
+    private var isFallbackAttempted = false
+
     override fun onCreate() {
         super.onCreate()
+        initRhVoice()
+    }
+
+    // 1. Сначала пытаемся запустить RHVoice
+    private fun initRhVoice() {
+        Log.d("VoiceNotify", "Попытка инициализировать RHVoice...")
         val rhVoicePackage = "com.github.olga_yakovleva.rhvoice.android"
         tts = TextToSpeech(this, this, rhVoicePackage)
+    }
+
+    // 2. Если RHVoice не сработал, отключаем его и запускаем системный TTS
+    private fun initSystemTts() {
+        Log.d("VoiceNotify", "Попытка инициализировать системный TTS...")
+        // Обязательно уничтожаем старый движок перед созданием нового!
+        tts?.shutdown()
+        tts = TextToSpeech(this, this) // Без указания пакета = системный по умолчанию
     }
 
     override fun onInit(status: Int) {
         if (status == TextToSpeech.SUCCESS) {
             val result = tts?.setLanguage(Locale("ru", "RU"))
+
+            // Если язык не поддерживается
             if (result == TextToSpeech.LANG_MISSING_DATA || result == TextToSpeech.LANG_NOT_SUPPORTED) {
-                Log.e("VoiceNotify", "Русский язык не поддерживается.")
-                val googleTtsPackage = "com.google.android.tts"
-                tts = TextToSpeech(this, this, googleTtsPackage)
+                if (!isFallbackAttempted) {
+                    isFallbackAttempted = true
+                    initSystemTts()
+                } else {
+                    Log.e("VoiceNotify", "Ни RHVoice, ни системный TTS не поддерживают русский язык.")
+                }
             } else {
                 isTtsReady = true
-                Log.d("VoiceNotify", "TTS готов к работе")
+                Log.d("VoiceNotify", "TTS успешно инициализирован!")
             }
         } else {
-            Log.e("VoiceNotify", "Ошибка инициализации TTS")
+            // Если инициализация вообще провалилась (например, движок не установлен)
+            if (!isFallbackAttempted) {
+                isFallbackAttempted = true
+                initSystemTts()
+            } else {
+                Log.e("VoiceNotify", "Критическая ошибка: TTS не инициализирован.")
+            }
         }
     }
 
     fun speakAppName(appName: String) {
-        if (!isTtsReady) return
+        if (!isTtsReady || tts == null) return
 
         // ЧИТАЕМ НАСТРОЙКИ ИЗ ПАМЯТИ
         val prefs = getSharedPreferences("VoiceNotifyPrefs", Context.MODE_PRIVATE)
@@ -48,6 +76,16 @@ class VoiceNotifyApp : Application(), TextToSpeech.OnInitListener {
         tts?.setSpeechRate(speed)
         tts?.setPitch(pitch)
 
-        tts?.speak(appName, TextToSpeech.QUEUE_FLUSH, null, "app_name")
+        // ВАЖНО: Используем QUEUE_ADD, чтобы уведомления не перебивали друг друга.
+        // Если придет 3 сообщения подряд, он прочитает "Ватсап, Телеграм, Сбер".
+        // Если поставите QUEUE_FLUSH, он оборвет "Ватсап" на полуслове и прочитает только "Сбер".
+        tts?.speak(appName, TextToSpeech.QUEUE_ADD, null, "app_name_${System.currentTimeMillis()}")
+    }
+
+    // Опционально: очистка ресурсов, если приложение закрывается системой
+    override fun onTerminate() {
+        tts?.stop()
+        tts?.shutdown()
+        super.onTerminate()
     }
 }
