@@ -10,11 +10,11 @@ import android.service.notification.NotificationListenerService
 import android.service.notification.StatusBarNotification
 import android.util.Log
 import java.util.Calendar
+import java.util.concurrent.ConcurrentHashMap
 
 class NotificationListener : NotificationListenerService() {
 
-    private var lastSpokenPackage: String? = null
-    private var lastSpokenTime: Long = 0
+    private val lastSpokenTimes = ConcurrentHashMap<String, Long>()
 
     override fun onNotificationPosted(sbn: StatusBarNotification?) {
         super.onNotificationPosted(sbn)
@@ -22,12 +22,11 @@ class NotificationListener : NotificationListenerService() {
 
         val packageName = sbn.packageName ?: return
         if (packageName == this.packageName || packageName == "android") return
-        if ((sbn.notification.flags and Notification.FLAG_ONGOING_EVENT) != 0) return
 
-        val currentTime = System.currentTimeMillis()
-        if (packageName == lastSpokenPackage && (currentTime - lastSpokenTime) < 3000) {
-            return
-        }
+        val flags = sbn.notification.flags
+        // Игнорируем постоянные уведомления (плеер/навигация) и сводки групп (чтобы не дублировало)
+        if ((flags and Notification.FLAG_ONGOING_EVENT) != 0) return
+        if ((flags and Notification.FLAG_GROUP_SUMMARY) != 0) return
 
         val prefs = getSharedPreferences("VoiceNotifyPrefs", Context.MODE_PRIVATE)
 
@@ -56,12 +55,19 @@ class NotificationListener : NotificationListenerService() {
             return
         }
 
+        // 5. Защита от дублей отдельно для каждого приложения (3 сек)
+        val currentTime = System.currentTimeMillis()
+        val lastTime = lastSpokenTimes[packageName] ?: 0L
+        if ((currentTime - lastTime) < 3000L) {
+            return
+        }
+        lastSpokenTimes[packageName] = currentTime
+
         val appName = getAppNameFromPackage(packageName)
-        lastSpokenPackage = packageName
-        lastSpokenTime = currentTime
         Log.d("VoiceNotify", "Пришло уведомление от: $appName ($packageName)")
 
-        (application as VoiceNotifyApp).speakAppName(appName)
+        // Задержка 550 мс, чтобы стандартный системный звук уведомления не перебивал речь
+        (application as VoiceNotifyApp).speakAppName(appName, delayMs = 550L)
     }
 
     private fun isTrialOrProActive(context: Context, prefs: SharedPreferences): Boolean {

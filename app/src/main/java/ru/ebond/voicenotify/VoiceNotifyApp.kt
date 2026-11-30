@@ -2,6 +2,8 @@ package ru.ebond.voicenotify
 
 import android.app.Application
 import android.content.Context
+import android.os.Handler
+import android.os.Looper
 import android.speech.tts.TextToSpeech
 import android.speech.tts.Voice
 import android.util.Log
@@ -11,29 +13,53 @@ class VoiceNotifyApp : Application(), TextToSpeech.OnInitListener {
 
     private var tts: TextToSpeech? = null
     private var isTtsReady = false
+    private var isInitializing = false
+
+    private val mainHandler = Handler(Looper.getMainLooper())
+    private val pendingPhrases = mutableListOf<Pair<String, Int>>()
 
     override fun onCreate() {
         super.onCreate()
+        initTts()
+    }
+
+    private fun initTts() {
+        if (isInitializing) return
+        isInitializing = true
+        isTtsReady = false
+        try {
+            tts?.stop()
+            tts?.shutdown()
+        } catch (_: Exception) {
+        }
         tts = TextToSpeech(this, this)
     }
 
     override fun onInit(status: Int) {
+        isInitializing = false
         if (status == TextToSpeech.SUCCESS) {
             val result = tts?.setLanguage(Locale("ru", "RU"))
             if (result == TextToSpeech.LANG_MISSING_DATA || result == TextToSpeech.LANG_NOT_SUPPORTED) {
-                Log.e("VoiceNotify", "Ошибка: Русский язык не поддерживается TTS.")
+                Log.e("VoiceNotify", "Ошибка: Русский язык не поддерживается TTS ($result)")
+                pendingPhrases.clear()
             } else {
                 isTtsReady = true
-                Log.d("VoiceNotify", "TTS готов к работе!")
+                Log.d("VoiceNotify", "VoiceNotifyApp TTS готов к работе!")
+                if (pendingPhrases.isNotEmpty()) {
+                    val copy = pendingPhrases.toList()
+                    pendingPhrases.clear()
+                    copy.forEach { (text, queueMode) ->
+                        speakOnMainThread(text, queueMode)
+                    }
+                }
             }
         } else {
-            Log.e("VoiceNotify", "Ошибка инициализации TTS.")
+            Log.e("VoiceNotify", "Ошибка инициализации TTS в VoiceNotifyApp: $status")
+            pendingPhrases.clear()
         }
     }
 
-    fun speakAppName(appName: String) {
-        if (!isTtsReady || tts == null) return
-
+    fun speakAppName(appName: String, delayMs: Long = 0L) {
         val prefs = getSharedPreferences("VoiceNotifyPrefs", Context.MODE_PRIVATE)
         val isPro = prefs.getBoolean("is_pro", false) || TrialManager.isPro(this)
         var firstLaunch = prefs.getLong("first_launch_time", 0L)
@@ -47,6 +73,23 @@ class VoiceNotifyApp : Application(), TextToSpeech.OnInitListener {
             return
         }
 
+        val queueMode = if (delayMs == 0L) TextToSpeech.QUEUE_FLUSH else TextToSpeech.QUEUE_ADD
+        if (delayMs > 0L) {
+            mainHandler.postDelayed({ speakOnMainThread(appName, queueMode) }, delayMs)
+        } else {
+            mainHandler.post { speakOnMainThread(appName, queueMode) }
+        }
+    }
+
+    private fun speakOnMainThread(appName: String, queueMode: Int) {
+        if (!isTtsReady || tts == null) {
+            Log.w("VoiceNotify", "TTS не готов — ставим '$appName' в очередь и перезапускаем TTS")
+            pendingPhrases.add(appName to queueMode)
+            initTts()
+            return
+        }
+
+        val prefs = getSharedPreferences("VoiceNotifyPrefs", Context.MODE_PRIVATE)
         val speedProgress = prefs.getInt("speed_progress", 50)
         val pitchProgress = prefs.getInt("pitch_progress", 50)
         val savedVoiceName = prefs.getString("selected_voice_name", null)
@@ -63,7 +106,19 @@ class VoiceNotifyApp : Application(), TextToSpeech.OnInitListener {
         tts?.setSpeechRate(speed)
         tts?.setPitch(pitch)
 
-        tts?.speak(appName, TextToSpeech.QUEUE_ADD, null, "app_name_${System.currentTimeMillis()}")
-        Log.d("VoiceNotify", "Озвучиваем: $appName")
+        val res = tts?.speak(
+            appName,
+            queueMode,
+            null,
+            "app_name_${System.currentTimeMillis()}"
+        ) ?: TextToSpeech.ERROR
+
+        if (res != TextToSpeech.SUCCESS) {
+            Log.e("VoiceNotify", "speak() вернул ошибку ($res) — перезапускаем TTS")
+            pendingPhrases.add(appName to queueMode)
+            initTts()
+        } else {
+            Log.d("VoiceNotify", "Озвучиваем: $appName")
+        }
     }
 }
