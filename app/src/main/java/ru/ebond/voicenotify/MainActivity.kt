@@ -46,6 +46,10 @@ class MainActivity : AppCompatActivity() {
             startActivity(Intent(this, SelectedAppsActivity::class.java))
         }
 
+        findViewById<Button>(R.id.btn_contacts).setOnClickListener {
+            startActivity(Intent(this, ContactsActivity::class.java))
+        }
+
         findViewById<Button>(R.id.btn_voice_settings).setOnClickListener {
             startActivity(Intent(this, VoiceSettingsActivity::class.java))
         }
@@ -70,13 +74,18 @@ class MainActivity : AppCompatActivity() {
         val btnBuy = findViewById<Button>(R.id.btn_buy_pro)
 
         val isPro = prefs.getBoolean("is_pro", false) || TrialManager.isPro(this)
+
         if (isPro) {
-            // При оплате убираем весь верхний блок про пробный период
-            cardSubscription.visibility = View.GONE
+            cardSubscription.visibility = View.VISIBLE
+            tvStatus.text = "Pro версия активна"
+            tvStatus.setTextColor(0xFF059669.toInt())
+            tvDetails.visibility = View.GONE
+            btnBuy.visibility = View.GONE
             return
         }
 
         cardSubscription.visibility = View.VISIBLE
+        tvDetails.visibility = View.VISIBLE
 
         var firstLaunch = prefs.getLong("first_launch_time", 0L)
         if (firstLaunch == 0L) {

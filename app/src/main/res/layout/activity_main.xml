@@ -133,6 +133,16 @@
             app:iconTint="@color/vn_accent" />
 
         <com.google.android.material.button.MaterialButton
+            android:id="@+id/btn_contacts"
+            style="@style/Widget.VoiceNotify.ActionRow"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="10dp"
+            android:text="Контакты для озвучки"
+            app:icon="@android:drawable/ic_menu_myplaces"
+            app:iconTint="@color/vn_accent" />
+
+        <com.google.android.material.button.MaterialButton
             android:id="@+id/btn_voice_settings"
             style="@style/Widget.VoiceNotify.ActionRow"
             android:layout_width="match_parent"

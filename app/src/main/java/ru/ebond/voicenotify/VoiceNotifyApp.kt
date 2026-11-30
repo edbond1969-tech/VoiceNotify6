@@ -2,6 +2,8 @@ package ru.ebond.voicenotify
 
 import android.app.Application
 import android.content.Context
+import android.media.AudioManager
+import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
 import android.speech.tts.TextToSpeech
@@ -82,6 +84,14 @@ class VoiceNotifyApp : Application(), TextToSpeech.OnInitListener {
     }
 
     private fun speakOnMainThread(appName: String, queueMode: Int) {
+        // Проверяем ползунок громкости уведомлений и режим звука телефона
+        val audioManager = getSystemService(Context.AUDIO_SERVICE) as AudioManager
+        val notifVolume = audioManager.getStreamVolume(AudioManager.STREAM_NOTIFICATION)
+        if (audioManager.ringerMode != AudioManager.RINGER_MODE_NORMAL || notifVolume == 0) {
+            Log.d("VoiceNotify", "Пропуск: звук уведомлений на минимуме или включён беззвучный режим")
+            return
+        }
+
         if (!isTtsReady || tts == null) {
             Log.w("VoiceNotify", "TTS не готов — ставим '$appName' в очередь и перезапускаем TTS")
             pendingPhrases.add(appName to queueMode)
@@ -106,10 +116,15 @@ class VoiceNotifyApp : Application(), TextToSpeech.OnInitListener {
         tts?.setSpeechRate(speed)
         tts?.setPitch(pitch)
 
+        // Привязываем голос TTS к ползунку громкости уведомлений
+        val params = Bundle().apply {
+            putInt(TextToSpeech.Engine.KEY_PARAM_STREAM, AudioManager.STREAM_NOTIFICATION)
+        }
+
         val res = tts?.speak(
             appName,
             queueMode,
-            null,
+            params,
             "app_name_${System.currentTimeMillis()}"
         ) ?: TextToSpeech.ERROR
 
@@ -118,7 +133,7 @@ class VoiceNotifyApp : Application(), TextToSpeech.OnInitListener {
             pendingPhrases.add(appName to queueMode)
             initTts()
         } else {
-            Log.d("VoiceNotify", "Озвучиваем: $appName")
+            Log.d("VoiceNotify", "Озвучиваем (громкость уведомлений=$notifVolume): $appName")
         }
     }
 }

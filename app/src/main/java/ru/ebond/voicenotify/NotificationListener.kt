@@ -1,11 +1,13 @@
 package ru.ebond.voicenotify
 
 import android.app.Notification
+import android.app.Person
 import android.content.Context
 import android.content.SharedPreferences
 import android.media.AudioDeviceInfo
 import android.media.AudioManager
 import android.os.Build
+import android.os.Bundle
 import android.service.notification.NotificationListenerService
 import android.service.notification.StatusBarNotification
 import android.util.Log
@@ -64,10 +66,110 @@ class NotificationListener : NotificationListenerService() {
         lastSpokenTimes[packageName] = currentTime
 
         val appName = getAppNameFromPackage(packageName)
-        Log.d("VoiceNotify", "Пришло уведомление от: $appName ($packageName)")
+        val finalPhrase = buildSpokenPhraseWithContact(prefs, sbn, appName)
 
-        // Задержка 550 мс, чтобы стандартный системный звук уведомления не перебивал речь
-        (application as VoiceNotifyApp).speakAppName(appName, delayMs = 550L)
+        Log.d("VoiceNotify", "Озвучиваем уведомление: $finalPhrase ($packageName)")
+
+        // Задержка 550 мс, чтобы системный звук уведомления не перебивал речь
+        (application as VoiceNotifyApp).speakAppName(finalPhrase, delayMs = 550L)
+    }
+
+    private fun buildSpokenPhraseWithContact(
+        prefs: SharedPreferences,
+        sbn: StatusBarNotification,
+        appName: String
+    ): String {
+        if (!prefs.getBoolean("speak_contacts_enabled", false)) {
+            Log.d("VoiceNotify", "Контакты выключены (speak_contacts_enabled=false)")
+            return appName
+        }
+
+        val extras = sbn.notification.extras ?: return appName
+        val rawSender = extractSenderName(extras)
+        if (rawSender.isEmpty()) return appName
+
+        // Убираем префикс группы ("Чат: Имя") и суффикс вида "(2 сообщения)"
+        val cleanSender = rawSender
+            .substringAfterLast(":")
+            .replace(Regex("\\s*\\(\\d+.*?\\)$"), "")
+            .trim()
+
+        if (cleanSender.isEmpty() || cleanSender.equals(appName, ignoreCase = true)) {
+            return appName
+        }
+
+        val key = cleanSender.lowercase()
+        val enabledContacts = prefs.getStringSet("enabled_contacts", emptySet()) ?: emptySet()
+        val mode = prefs.getString("contacts_mode", "selected_only") ?: "selected_only"
+
+        val matchedKey = findMatchingContactKey(enabledContacts, cleanSender)
+        val customKey = matchedKey ?: key
+        val customText = (prefs.getString("custom_contact_$customKey", null)
+            ?: prefs.getString("custom_contact_$key", null))?.trim()
+
+        Log.d("VoiceNotify", "Отправитель='$cleanSender', mode='$mode', matched='$matchedKey'")
+
+        return when {
+            mode == "all" || matchedKey != null -> {
+                val contactSpoken = if (!customText.isNullOrEmpty()) customText else cleanSender
+                "$appName, $contactSpoken"
+            }
+            else -> appName
+        }
+    }
+
+    private fun extractSenderName(extras: Bundle): String {
+        @Suppress("DEPRECATION")
+        val rawMessages = extras.getParcelableArray(Notification.EXTRA_MESSAGES)
+        if (!rawMessages.isNullOrEmpty()) {
+            val lastBundle = rawMessages.lastOrNull() as? Bundle
+            if (lastBundle != null) {
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+                    @Suppress("DEPRECATION")
+                    val person = lastBundle.getParcelable<Person>("sender_person")
+                    val personName = person?.name?.toString()?.trim()
+                    if (!personName.isNullOrEmpty()) return personName
+                }
+                val senderStr = lastBundle.getCharSequence("sender")?.toString()?.trim()
+                if (!senderStr.isNullOrEmpty()) return senderStr
+            }
+        }
+
+        val candidates = listOf(
+            extras.getCharSequence(Notification.EXTRA_CONVERSATION_TITLE)?.toString(),
+            extras.getCharSequence(Notification.EXTRA_TITLE)?.toString(),
+            extras.getCharSequence(Notification.EXTRA_TITLE_BIG)?.toString()
+        )
+        return candidates.firstOrNull { !it.isNullOrBlank() }?.trim().orEmpty()
+    }
+
+    private fun findMatchingContactKey(enabledContacts: Set<String>, sender: String): String? {
+        val exact = enabledContacts.firstOrNull { it.equals(sender, ignoreCase = true) }
+        if (exact != null) return exact
+
+        val senderWords = normalizeWords(sender)
+        if (senderWords.isEmpty()) return null
+
+        // 1. Совпадение всех слов (Иванов Иван == Иван Иванов)
+        val sameWords = enabledContacts.firstOrNull { normalizeWords(it) == senderWords }
+        if (sameWords != null) return sameWords
+
+        // 2. Вхождение слов (в контактах "Жена", а мессенджер прислал "Жена Теле2" или наоборот)
+        return enabledContacts.firstOrNull { saved ->
+            val savedWords = normalizeWords(saved)
+            savedWords.any { it.length >= 2 } &&
+                    senderWords.any { it.length >= 2 } &&
+                    (savedWords.all { it in senderWords } || senderWords.all { it in savedWords })
+        }
+    }
+
+    private fun normalizeWords(text: String): Set<String> {
+        return text.lowercase()
+            .replace('ё', 'е')
+            .replace(Regex("[^\\p{L}\\p{Nd}\\s]"), " ")
+            .split(Regex("\\s+"))
+            .filter { it.isNotBlank() }
+            .toSet()
     }
 
     private fun isTrialOrProActive(context: Context, prefs: SharedPreferences): Boolean {
@@ -142,6 +244,7 @@ class NotificationListener : NotificationListenerService() {
             "ru.ozon.app.android" to "Озон",
             "com.wildberries.ru" to "Вайлдберриз"
         )
+
         if (russianNames.containsKey(packageName)) {
             return russianNames[packageName]!!
         }

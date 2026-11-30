@@ -1,0 +1,216 @@
+package ru.ebond.voicenotify
+
+import android.Manifest
+import android.app.AlertDialog
+import android.content.Context
+import android.content.SharedPreferences
+import android.content.pm.PackageManager
+import android.os.Bundle
+import android.provider.ContactsContract
+import android.text.Editable
+import android.text.InputType
+import android.text.TextWatcher
+import android.widget.Button
+import android.widget.EditText
+import android.widget.FrameLayout
+import android.widget.RadioGroup
+import android.widget.Toast
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.appcompat.app.AppCompatActivity
+import androidx.core.content.ContextCompat
+import androidx.recyclerview.widget.LinearLayoutManager
+import androidx.recyclerview.widget.RecyclerView
+import com.google.android.material.materialswitch.MaterialSwitch
+import java.text.Collator
+import java.util.Locale
+
+class ContactsActivity : AppCompatActivity() {
+
+    private lateinit var prefs: SharedPreferences
+    private lateinit var adapter: ContactsAdapter
+    private lateinit var etSearch: EditText
+    private val contactList = mutableListOf<ContactItem>()
+
+    private val requestPermissionLauncher =
+        registerForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
+            if (granted) {
+                loadDeviceContacts()
+            } else {
+                Toast.makeText(
+                    this,
+                    "Разрешите доступ к контактам, чтобы выбрать имена",
+                    Toast.LENGTH_LONG
+                ).show()
+            }
+        }
+
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        supportActionBar?.hide()
+        setContentView(R.layout.activity_contacts)
+
+        prefs = getSharedPreferences("VoiceNotifyPrefs", Context.MODE_PRIVATE)
+
+        val switchSpeak = findViewById<MaterialSwitch>(R.id.switchSpeakContacts)
+        val rgMode = findViewById<RadioGroup>(R.id.rgContactsMode)
+        etSearch = findViewById(R.id.etSearchContacts)
+        val recycler = findViewById<RecyclerView>(R.id.recyclerContacts)
+        val btnDone = findViewById<Button>(R.id.btnDoneContacts)
+
+        switchSpeak.isChecked = prefs.getBoolean("speak_contacts_enabled", false)
+        switchSpeak.setOnCheckedChangeListener { _, isChecked ->
+            prefs.edit().putBoolean("speak_contacts_enabled", isChecked).apply()
+        }
+
+        when (prefs.getString("contacts_mode", "selected_only")) {
+            "all" -> rgMode.check(R.id.rbContactsAll)
+            else -> rgMode.check(R.id.rbContactsSelected)
+        }
+        rgMode.setOnCheckedChangeListener { _, checkedId ->
+            val mode = if (checkedId == R.id.rbContactsAll) "all" else "selected_only"
+            prefs.edit().putString("contacts_mode", mode).apply()
+        }
+
+        recycler.layoutManager = LinearLayoutManager(this)
+        adapter = ContactsAdapter(
+            context = this,
+            items = contactList,
+            onCheckedChange = { item, isChecked ->
+                val set = prefs.getStringSet("enabled_contacts", emptySet())?.toMutableSet()
+                    ?: mutableSetOf()
+                if (isChecked) set.add(item.key) else set.remove(item.key)
+                prefs.edit().putStringSet("enabled_contacts", set).apply()
+            },
+            onPlayClick = { _, spokenText ->
+                (application as VoiceNotifyApp).speakAppName(spokenText)
+            },
+            onEditClick = { item -> showEditDialog(item) }
+        )
+        recycler.adapter = adapter
+
+        etSearch.addTextChangedListener(object : TextWatcher {
+            override fun beforeTextChanged(s: CharSequence?, start: Int, count: Int, after: Int) {}
+            override fun onTextChanged(s: CharSequence?, start: Int, before: Int, count: Int) {
+                filterContacts(s?.toString().orEmpty())
+            }
+            override fun afterTextChanged(s: Editable?) {}
+        })
+
+        btnDone.setOnClickListener {
+            val selected = contactList.filter { it.isChecked }.map { it.key }.toSet()
+            prefs.edit().putStringSet("enabled_contacts", selected).apply()
+            Toast.makeText(
+                this,
+                "Контакты сохранены (${selected.size})",
+                Toast.LENGTH_SHORT
+            ).show()
+            finish()
+        }
+
+        if (ContextCompat.checkSelfPermission(
+                this,
+                Manifest.permission.READ_CONTACTS
+            ) == PackageManager.PERMISSION_GRANTED
+        ) {
+            loadDeviceContacts()
+        } else {
+            requestPermissionLauncher.launch(Manifest.permission.READ_CONTACTS)
+        }
+    }
+
+    private fun filterContacts(rawQuery: String) {
+        val q = rawQuery.trim()
+        val filtered = if (q.isEmpty()) {
+            contactList
+        } else {
+            contactList.filter { item ->
+                val custom = prefs.getString("custom_contact_${item.key}", "").orEmpty()
+                item.displayName.contains(q, ignoreCase = true) ||
+                        custom.contains(q, ignoreCase = true)
+            }
+        }
+        adapter.updateList(filtered)
+    }
+
+    private fun loadDeviceContacts() {
+        contactList.clear()
+        val saved = prefs.getStringSet("enabled_contacts", emptySet()) ?: emptySet()
+        val seenKeys = HashSet<String>()
+
+        contentResolver.query(
+            ContactsContract.Contacts.CONTENT_URI,
+            arrayOf(ContactsContract.Contacts.DISPLAY_NAME_PRIMARY),
+            null,
+            null,
+            ContactsContract.Contacts.DISPLAY_NAME_PRIMARY + " ASC"
+        )?.use { cursor ->
+            val idx = cursor.getColumnIndex(ContactsContract.Contacts.DISPLAY_NAME_PRIMARY)
+            while (cursor.moveToNext()) {
+                val name = if (idx >= 0) cursor.getString(idx)?.trim() else null
+                // Пропускаем номера без имени (+7928...) и email-адреса
+                if (!name.isNullOrEmpty() && name.any { it.isLetter() } && !name.contains("@")) {
+                    val key = name.lowercase()
+                    if (seenKeys.add(key)) {
+                        val isChecked = saved.any { it.equals(key, ignoreCase = true) }
+                        contactList.add(ContactItem(key, name, isChecked))
+                    }
+                }
+            }
+        }
+
+        val collator = Collator.getInstance(Locale("ru", "RU"))
+        contactList.sortWith { a, b ->
+            if (a.isChecked != b.isChecked) {
+                if (a.isChecked) -1 else 1
+            } else {
+                collator.compare(a.displayName, b.displayName)
+            }
+        }
+
+        filterContacts(etSearch.text?.toString().orEmpty())
+    }
+
+    private fun showEditDialog(item: ContactItem) {
+        val current = prefs.getString("custom_contact_${item.key}", "") ?: ""
+        val input = EditText(this)
+        input.setText(current)
+        input.hint = "По умолчанию: ${item.displayName}"
+        input.inputType = InputType.TYPE_CLASS_TEXT
+
+        val container = FrameLayout(this)
+        val params = FrameLayout.LayoutParams(
+            FrameLayout.LayoutParams.MATCH_PARENT,
+            FrameLayout.LayoutParams.WRAP_CONTENT
+        )
+        params.leftMargin = 60
+        params.rightMargin = 60
+        input.layoutParams = params
+        container.addView(input)
+
+        val dialog = AlertDialog.Builder(this)
+            .setTitle("Как озвучивать контакт?")
+            .setMessage("Контакт: ${item.displayName}\nВведите текст (например, «Мама пишет»). Очистите поле для сброса.")
+            .setView(container)
+            .setPositiveButton("Сохранить") { _, _ ->
+                val text = input.text.toString().trim()
+                if (text.isEmpty()) {
+                    prefs.edit().remove("custom_contact_${item.key}").apply()
+                } else {
+                    prefs.edit().putString("custom_contact_${item.key}", text).apply()
+                }
+                adapter.notifyDataSetChanged()
+                Toast.makeText(this, "Сохранено", Toast.LENGTH_SHORT).show()
+            }
+            .setNeutralButton("Прослушать", null)
+            .setNegativeButton("Отмена", null)
+            .create()
+
+        dialog.setOnShowListener {
+            dialog.getButton(AlertDialog.BUTTON_NEUTRAL).setOnClickListener {
+                val preview = input.text.toString().trim().ifEmpty { item.displayName }
+                (application as VoiceNotifyApp).speakAppName(preview)
+            }
+        }
+        dialog.show()
+    }
+}

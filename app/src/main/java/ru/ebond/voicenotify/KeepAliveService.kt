@@ -1,11 +1,11 @@
-package ru.ebond
-    .voicenotify
+package ru.ebond.voicenotify
 
 import android.app.Notification
 import android.app.NotificationChannel
 import android.app.NotificationManager
 import android.app.Service
 import android.content.Intent
+import android.content.pm.ServiceInfo
 import android.os.Build
 import android.os.IBinder
 import androidx.core.app.NotificationCompat
@@ -18,19 +18,21 @@ class KeepAliveService : Service() {
     override fun onCreate() {
         super.onCreate()
         createNotificationChannel()
-        // Запускаем сервис как foreground с типом specialUse
+
         val notification = buildNotification()
-        startForeground(NOTIFICATION_ID, notification,
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
-                android.content.pm.ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE
-            } else {
-                0
-            }
-        )
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
+            startForeground(
+                NOTIFICATION_ID,
+                notification,
+                ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE
+            )
+        } else {
+            startForeground(NOTIFICATION_ID, notification)
+        }
     }
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
-        return START_STICKY // Если система убьет сервис, он попробует перезапуститься
+        return START_STICKY
     }
 
     override fun onBind(intent: Intent?): IBinder? = null
@@ -40,7 +42,7 @@ class KeepAliveService : Service() {
             val channel = NotificationChannel(
                 CHANNEL_ID,
                 "Служба озвучки",
-                NotificationManager.IMPORTANCE_LOW // Низкий приоритет, чтобы не мешать
+                NotificationManager.IMPORTANCE_LOW
             ).apply {
                 description = "Поддерживает работу озвучки уведомлений"
             }
@@ -53,7 +55,7 @@ class KeepAliveService : Service() {
         return NotificationCompat.Builder(this, CHANNEL_ID)
             .setContentTitle("Озвучка уведомлений активна")
             .setContentText("Приложение слушает уведомления и озвучивает их источник")
-            .setSmallIcon(android.R.drawable.ic_btn_speak_now) // Замените на свою иконку позже
+            .setSmallIcon(android.R.drawable.ic_btn_speak_now)
             .setPriority(NotificationCompat.PRIORITY_LOW)
             .build()
     }

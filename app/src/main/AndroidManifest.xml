@@ -7,6 +7,7 @@
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_SPECIAL_USE" />
     <uses-permission android:name="android.permission.REQUEST_IGNORE_BATTERY_OPTIMIZATIONS" />
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+    <uses-permission android:name="android.permission.READ_CONTACTS" />
     <uses-permission
         android:name="android.permission.QUERY_ALL_PACKAGES"
         tools:ignore="QueryAllPackagesPermission" />
@@ -41,13 +42,24 @@
             </intent-filter>
         </activity>
 
-        <activity android:name=".AppListActivity" />
-        <activity android:name=".VoiceSettingsActivity" />
+        <activity
+            android:name=".AppListActivity"
+            android:exported="false" />
+        <activity
+            android:name=".VoiceSettingsActivity"
+            android:exported="false" />
         <activity
             android:name=".AudioQuietActivity"
             android:exported="false" />
-        <activity android:name=".SelectedAppsActivity" />
-        <activity android:name=".UserGuideActivity" />
+        <activity
+            android:name=".SelectedAppsActivity"
+            android:exported="false" />
+        <activity
+            android:name=".ContactsActivity"
+            android:exported="false" />
+        <activity
+            android:name=".UserGuideActivity"
+            android:exported="false" />
 
         <service
             android:name=".NotificationListener"
