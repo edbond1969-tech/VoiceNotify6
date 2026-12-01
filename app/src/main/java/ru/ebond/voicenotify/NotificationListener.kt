@@ -26,74 +26,73 @@ class NotificationListener : NotificationListenerService() {
         if (packageName == this.packageName || packageName == "android") return
 
         val flags = sbn.notification.flags
-        // Игнорируем постоянные уведомления (плеер/навигация) и сводки групп (чтобы не дублировало)
         if ((flags and Notification.FLAG_ONGOING_EVENT) != 0) return
         if ((flags and Notification.FLAG_GROUP_SUMMARY) != 0) return
 
         val prefs = getSharedPreferences("VoiceNotifyPrefs", Context.MODE_PRIVATE)
 
-        // 1. Проверка 3-дневного триала / Pro
-        if (!isTrialOrProActive(this, prefs)) {
+        if (!prefs.getBoolean("master_voice_enabled", true)) {
+            Log.d("VoiceNotify", "Пропуск: приложение поставлено на паузу")
+            return
+        }
+
+        if (!TrialManager.isAccessAllowed(this)) {
             Log.d("VoiceNotify", "3-дневный триал завершён: без оплаты не озвучиваем")
             return
         }
 
-        // 2. Проверка списка выбранных приложений
         val enabledApps = prefs.getStringSet("enabled_apps", emptySet()) ?: emptySet()
-        if (!enabledApps.contains(packageName)) {
-            return
-        }
+        if (!enabledApps.contains(packageName)) return
 
-        // 3. Проверка режима наушников
         val audioRule = prefs.getString("audio_route_rule", "all") ?: "all"
         if (!isAudioRouteAllowed(this, audioRule)) {
             Log.d("VoiceNotify", "Пропуск: не выполнены условия наушников ($audioRule)")
             return
         }
 
-        // 4. Проверка тихих часов
         if (isInQuietHours(prefs)) {
             Log.d("VoiceNotify", "Пропуск: сейчас тихие часы")
             return
         }
 
-        // 5. Защита от дублей отдельно для каждого приложения (3 сек)
-        val currentTime = System.currentTimeMillis()
-        val lastTime = lastSpokenTimes[packageName] ?: 0L
-        if ((currentTime - lastTime) < 3000L) {
-            return
-        }
-        lastSpokenTimes[packageName] = currentTime
-
         val appName = getAppNameFromPackage(packageName)
-        val finalPhrase = buildSpokenPhraseWithContact(prefs, sbn, appName)
+        val cleanSender = extractCleanedSender(sbn, appName)
 
+        val dedupKey = if (cleanSender.isNotEmpty()) "$packageName:${cleanSender.lowercase()}" else packageName
+        val currentTime = System.currentTimeMillis()
+        val lastTime = lastSpokenTimes[dedupKey] ?: 0L
+        if ((currentTime - lastTime) < 3000L) return
+        lastSpokenTimes[dedupKey] = currentTime
+
+        val finalPhrase = buildSpokenPhraseWithContact(prefs, appName, cleanSender)
         Log.d("VoiceNotify", "Озвучиваем уведомление: $finalPhrase ($packageName)")
 
-        // Задержка 550 мс, чтобы системный звук уведомления не перебивал речь
         (application as VoiceNotifyApp).speakAppName(finalPhrase, delayMs = 550L)
     }
 
-    private fun buildSpokenPhraseWithContact(
-        prefs: SharedPreferences,
-        sbn: StatusBarNotification,
-        appName: String
-    ): String {
-        val extras = sbn.notification.extras ?: return appName
+    private fun extractCleanedSender(sbn: StatusBarNotification, appName: String): String {
+        val extras = sbn.notification.extras ?: return ""
         val rawSender = extractSenderName(extras)
-        if (rawSender.isEmpty()) return appName
+        if (rawSender.isEmpty()) return ""
 
-        // Убираем префикс группы ("Чат: Имя") и суффикс вида "(2 сообщения)"
         val cleanSender = rawSender
             .substringAfterLast(":")
             .replace(Regex("\\s*\\(\\d+.*?\\)$"), "")
             .trim()
 
         if (cleanSender.isEmpty() || cleanSender.equals(appName, ignoreCase = true)) {
-            return appName
+            return ""
         }
+        return cleanSender
+    }
 
-        // Всегда запоминаем имя отправителя, чтобы оно появилось вверху списка в «Контактах»
+    private fun buildSpokenPhraseWithContact(
+        prefs: SharedPreferences,
+        appName: String,
+        cleanSender: String
+    ): String {
+        if (cleanSender.isEmpty()) return appName
+
         val recent = prefs.getStringSet("recent_senders", emptySet())?.toMutableSet() ?: mutableSetOf()
         if (recent.add(cleanSender)) {
             val trimmed = if (recent.size > 25) recent.toList().takeLast(25).toSet() else recent
@@ -177,17 +176,6 @@ class NotificationListener : NotificationListenerService() {
             .toSet()
     }
 
-    private fun isTrialOrProActive(context: Context, prefs: SharedPreferences): Boolean {
-        if (prefs.getBoolean("is_pro", false) || TrialManager.isPro(context)) return true
-        var firstLaunch = prefs.getLong("first_launch_time", 0L)
-        if (firstLaunch == 0L) {
-            firstLaunch = System.currentTimeMillis()
-            prefs.edit().putLong("first_launch_time", firstLaunch).apply()
-        }
-        val daysPassed = (System.currentTimeMillis() - firstLaunch) / (1000L * 60L * 60L * 24L)
-        return daysPassed < 3L
-    }
-
     private fun isAudioRouteAllowed(context: Context, rule: String): Boolean {
         if (rule == "all") return true
         val audioManager = context.getSystemService(Context.AUDIO_SERVICE) as AudioManager
@@ -229,9 +217,7 @@ class NotificationListener : NotificationListenerService() {
     private fun getAppNameFromPackage(packageName: String): String {
         val prefs = getSharedPreferences("VoiceNotifyPrefs", Context.MODE_PRIVATE)
         val customName = prefs.getString("custom_name_$packageName", null)
-        if (!customName.isNullOrBlank()) {
-            return customName
-        }
+        if (!customName.isNullOrBlank()) return customName
 
         val russianNames = mapOf(
             "ru.oneme.app" to "Макс",
@@ -249,15 +235,12 @@ class NotificationListener : NotificationListenerService() {
             "ru.ozon.app.android" to "Озон",
             "com.wildberries.ru" to "Вайлдберриз"
         )
-
-        if (russianNames.containsKey(packageName)) {
-            return russianNames[packageName]!!
-        }
+        if (russianNames.containsKey(packageName)) return russianNames[packageName]!!
 
         return try {
             val appInfo = packageManager.getApplicationInfo(packageName, 0)
             packageManager.getApplicationLabel(appInfo).toString()
-        } catch (e: Exception) {
+        } catch (_: Exception) {
             packageName
         }
     }

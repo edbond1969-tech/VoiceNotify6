@@ -48,18 +48,85 @@
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
                     android:layout_marginTop="2dp"
-                    android:text="Озвучка источника уведомлений"
+                    android:text="Озвучка источника и имени контакта"
                     android:textColor="@color/vn_text_muted"
                     android:textSize="13sp" />
             </LinearLayout>
         </LinearLayout>
+
+        <!-- Service Status + Emergency Pause Switch -->
+        <com.google.android.material.card.MaterialCardView
+            android:id="@+id/cardServiceStatus"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="20dp"
+            app:cardBackgroundColor="@color/vn_bg_surface"
+            app:cardCornerRadius="18dp"
+            app:cardElevation="0dp"
+            app:strokeColor="@color/vn_border_hairline"
+            app:strokeWidth="1dp">
+
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:gravity="center_vertical"
+                android:orientation="horizontal"
+                android:padding="16dp">
+
+                <LinearLayout
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_weight="1"
+                    android:orientation="vertical"
+                    android:paddingEnd="10dp">
+
+                    <TextView
+                        android:id="@+id/tvServiceStatusTitle"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:text="Приложение активно"
+                        android:textColor="@color/vn_success"
+                        android:textSize="15sp"
+                        android:textStyle="bold" />
+
+                    <TextView
+                        android:id="@+id/tvServiceStatusSubtitle"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="2dp"
+                        android:text="Доступ к уведомлениям включён"
+                        android:textColor="@color/vn_text_secondary"
+                        android:textSize="12sp" />
+                </LinearLayout>
+
+                <com.google.android.material.button.MaterialButton
+                    android:id="@+id/btnFixServiceStatus"
+                    style="@style/Widget.Material3.Button.TonalButton"
+                    android:layout_width="wrap_content"
+                    android:layout_height="40dp"
+                    android:layout_marginEnd="8dp"
+                    android:text="Включить"
+                    android:textAllCaps="false"
+                    android:textSize="12sp"
+                    android:visibility="gone"
+                    app:backgroundTint="@color/vn_warning_tint"
+                    app:cornerRadius="10dp" />
+
+                <com.google.android.material.materialswitch.MaterialSwitch
+                    android:id="@+id/switchMasterVoice"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:checked="true"
+                    android:contentDescription="Включить или отключить озвучку" />
+            </LinearLayout>
+        </com.google.android.material.card.MaterialCardView>
 
         <!-- Primary Status & 3-Day Trial Card -->
         <com.google.android.material.card.MaterialCardView
             android:id="@+id/cardSubscription"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:layout_marginTop="24dp"
+            android:layout_marginTop="12dp"
             app:cardBackgroundColor="@color/vn_bg_surface"
             app:cardCornerRadius="20dp"
             app:cardElevation="0dp"
@@ -119,7 +186,7 @@
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:text="Выбрать приложения для озвучки"
-            app:icon="@android:drawable/ic_menu_agenda"
+            app:icon="@drawable/ic_vn_apps"
             app:iconTint="@color/vn_accent" />
 
         <com.google.android.material.button.MaterialButton
@@ -129,7 +196,7 @@
             android:layout_height="wrap_content"
             android:layout_marginTop="10dp"
             android:text="Настроить названия (ТГ, ВБ, Сбер)"
-            app:icon="@android:drawable/ic_menu_edit"
+            app:icon="@drawable/ic_vn_edit"
             app:iconTint="@color/vn_accent" />
 
         <com.google.android.material.button.MaterialButton
@@ -139,7 +206,7 @@
             android:layout_height="wrap_content"
             android:layout_marginTop="10dp"
             android:text="Контакты для озвучки"
-            app:icon="@android:drawable/ic_menu_myplaces"
+            app:icon="@drawable/ic_vn_contacts"
             app:iconTint="@color/vn_accent" />
 
         <com.google.android.material.button.MaterialButton
@@ -149,7 +216,7 @@
             android:layout_height="wrap_content"
             android:layout_marginTop="10dp"
             android:text="Настройки голоса"
-            app:icon="@android:drawable/ic_btn_speak_now"
+            app:icon="@drawable/ic_vn_voice"
             app:iconTint="@color/vn_accent" />
 
         <com.google.android.material.button.MaterialButton
@@ -159,7 +226,7 @@
             android:layout_height="wrap_content"
             android:layout_marginTop="10dp"
             android:text="Наушники и тихие часы"
-            app:icon="@android:drawable/ic_lock_silent_mode_off"
+            app:icon="@drawable/ic_vn_headphones"
             app:iconTint="@color/vn_accent" />
 
         <com.google.android.material.button.MaterialButton
@@ -169,7 +236,7 @@
             android:layout_height="wrap_content"
             android:layout_marginTop="10dp"
             android:text="Отключить оптимизацию батареи"
-            app:icon="@android:drawable/ic_lock_idle_charging"
+            app:icon="@drawable/ic_vn_battery"
             app:iconTint="@color/vn_warning" />
 
         <com.google.android.material.button.MaterialButton
@@ -179,7 +246,7 @@
             android:layout_height="wrap_content"
             android:layout_marginTop="10dp"
             android:text="Инструкция пользователя"
-            app:icon="@android:drawable/ic_menu_help"
+            app:icon="@drawable/ic_vn_help"
             app:iconTint="@color/vn_accent" />
 
     </LinearLayout>

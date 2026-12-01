@@ -2,26 +2,73 @@ package ru.ebond.voicenotify
 
 import android.app.Application
 import android.content.Context
+import android.media.AudioAttributes
+import android.media.AudioFocusRequest
 import android.media.AudioManager
 import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
 import android.speech.tts.TextToSpeech
+import android.speech.tts.UtteranceProgressListener
 import android.speech.tts.Voice
 import android.util.Log
 import java.util.Locale
+
+object SpeechTextNormalizer {
+    private val replacements = listOf(
+        Regex("(?<![\\p{L}\\p{Nd}])ТГ(?![\\p{L}\\p{Nd}])", RegexOption.IGNORE_CASE) to "Тэ Гэ",
+        Regex("(?<![\\p{L}\\p{Nd}])ВБ(?![\\p{L}\\p{Nd}])", RegexOption.IGNORE_CASE) to "Вэ Бэ",
+        Regex("(?<![\\p{L}\\p{Nd}])СБП(?![\\p{L}\\p{Nd}])", RegexOption.IGNORE_CASE) to "Эс Бэ Пэ",
+        Regex("(?<![\\p{L}\\p{Nd}])МТС(?![\\p{L}\\p{Nd}])", RegexOption.IGNORE_CASE) to "Эм Тэ Эс",
+        Regex("(?<![\\p{L}\\p{Nd}])ВК(?![\\p{L}\\p{Nd}])", RegexOption.IGNORE_CASE) to "Вэ Ка",
+        Regex("(?<![\\p{L}\\p{Nd}])Теле\\s*2(?![\\p{L}\\p{Nd}])", RegexOption.IGNORE_CASE) to "Теле два",
+        Regex("(?<![\\p{L}\\p{Nd}])Артем(?![\\p{L}\\p{Nd}])", RegexOption.IGNORE_CASE) to "Артём",
+        Regex("(?<![\\p{L}\\p{Nd}])Семен(?![\\p{L}\\p{Nd}])", RegexOption.IGNORE_CASE) to "Семён",
+        Regex("(?<![\\p{L}\\p{Nd}])Федор(?![\\p{L}\\p{Nd}])", RegexOption.IGNORE_CASE) to "Фёдор",
+        Regex("(?<![\\p{L}\\p{Nd}])Петр(?![\\p{L}\\p{Nd}])", RegexOption.IGNORE_CASE) to "Пётр",
+        Regex("(?<![\\p{L}\\p{Nd}])Алена(?![\\p{L}\\p{Nd}])", RegexOption.IGNORE_CASE) to "Алёна"
+    )
+
+    fun format(raw: String): String {
+        var result = raw.trim()
+        if (result.isEmpty()) return result
+        for ((pattern, replacement) in replacements) {
+            result = pattern.replace(result, replacement)
+        }
+        if (result.last() !in charArrayOf('.', '!', '?')) {
+            result += "."
+        }
+        return result
+    }
+
+    fun pickBestRussianVoice(tts: TextToSpeech?): Voice? {
+        val voices = tts?.voices ?: return null
+        return voices
+            .filter {
+                it.locale.language == "ru" &&
+                        it.features?.contains(TextToSpeech.Engine.KEY_FEATURE_NOT_INSTALLED) != true
+            }
+            .sortedWith(
+                compareByDescending<Voice> { it.quality }
+                    .thenByDescending { it.isNetworkConnectionRequired }
+                    .thenBy { it.name }
+            )
+            .firstOrNull()
+    }
+}
 
 class VoiceNotifyApp : Application(), TextToSpeech.OnInitListener {
 
     private var tts: TextToSpeech? = null
     private var isTtsReady = false
     private var isInitializing = false
-
     private val mainHandler = Handler(Looper.getMainLooper())
     private val pendingPhrases = mutableListOf<Pair<String, Int>>()
+    private var activeFocusRequest: AudioFocusRequest? = null
 
     override fun onCreate() {
         super.onCreate()
+        TrialManager.initTrial(this)
         initTts()
     }
 
@@ -29,11 +76,13 @@ class VoiceNotifyApp : Application(), TextToSpeech.OnInitListener {
         if (isInitializing) return
         isInitializing = true
         isTtsReady = false
+
         try {
             tts?.stop()
             tts?.shutdown()
         } catch (_: Exception) {
         }
+
         tts = TextToSpeech(this, this)
     }
 
@@ -46,7 +95,15 @@ class VoiceNotifyApp : Application(), TextToSpeech.OnInitListener {
                 pendingPhrases.clear()
             } else {
                 isTtsReady = true
-                Log.d("VoiceNotify", "VoiceNotifyApp TTS готов к работе!")
+                tts?.setOnUtteranceProgressListener(object : UtteranceProgressListener() {
+                    override fun onStart(utteranceId: String?) {}
+                    override fun onDone(utteranceId: String?) = releaseAudioFocus()
+                    @Deprecated("Deprecated in Java")
+                    override fun onError(utteranceId: String?) = releaseAudioFocus()
+                    override fun onError(utteranceId: String?, errorCode: Int) = releaseAudioFocus()
+                    override fun onStop(utteranceId: String?, interrupted: Boolean) = releaseAudioFocus()
+                })
+                Log.d("VoiceNotify", "VoiceNotifyApp TTS готов к работе (движок=${tts?.defaultEngine})")
                 if (pendingPhrases.isNotEmpty()) {
                     val copy = pendingPhrases.toList()
                     pendingPhrases.clear()
@@ -62,15 +119,7 @@ class VoiceNotifyApp : Application(), TextToSpeech.OnInitListener {
     }
 
     fun speakAppName(appName: String, delayMs: Long = 0L) {
-        val prefs = getSharedPreferences("VoiceNotifyPrefs", Context.MODE_PRIVATE)
-        val isPro = prefs.getBoolean("is_pro", false) || TrialManager.isPro(this)
-        var firstLaunch = prefs.getLong("first_launch_time", 0L)
-        if (firstLaunch == 0L) {
-            firstLaunch = System.currentTimeMillis()
-            prefs.edit().putLong("first_launch_time", firstLaunch).apply()
-        }
-        val daysPassed = (System.currentTimeMillis() - firstLaunch) / (1000L * 60L * 60L * 24L)
-        if (!isPro && daysPassed >= 3L) {
+        if (!TrialManager.isAccessAllowed(this)) {
             Log.d("VoiceNotify", "Озвучка отключена: пробный период завершён")
             return
         }
@@ -83,8 +132,18 @@ class VoiceNotifyApp : Application(), TextToSpeech.OnInitListener {
         }
     }
 
+    fun stopSpeaking() {
+        mainHandler.removeCallbacksAndMessages(null)
+        pendingPhrases.clear()
+        try {
+            tts?.stop()
+        } catch (_: Exception) {
+        }
+        releaseAudioFocus()
+        Log.d("VoiceNotify", "Озвучка экстренно остановлена пользователем")
+    }
+
     private fun speakOnMainThread(appName: String, queueMode: Int) {
-        // Проверяем ползунок громкости уведомлений и режим звука телефона
         val audioManager = getSystemService(Context.AUDIO_SERVICE) as AudioManager
         val notifVolume = audioManager.getStreamVolume(AudioManager.STREAM_NOTIFICATION)
         if (audioManager.ringerMode != AudioManager.RINGER_MODE_NORMAL || notifVolume == 0) {
@@ -104,36 +163,60 @@ class VoiceNotifyApp : Application(), TextToSpeech.OnInitListener {
         val pitchProgress = prefs.getInt("pitch_progress", 50)
         val savedVoiceName = prefs.getString("selected_voice_name", null)
 
-        if (savedVoiceName != null) {
-            val voice: Voice? = tts?.voices?.find { it.name == savedVoiceName }
-            if (voice != null) {
-                tts?.voice = voice
-            }
+        val chosenVoice: Voice? = if (savedVoiceName != null) {
+            tts?.voices?.find { it.name == savedVoiceName } ?: SpeechTextNormalizer.pickBestRussianVoice(tts)
+        } else {
+            SpeechTextNormalizer.pickBestRussianVoice(tts)
+        }
+        if (chosenVoice != null) {
+            tts?.voice = chosenVoice
         }
 
-        val speed = 0.5f + (speedProgress / 100f)
-        val pitch = 0.5f + (pitchProgress / 100f)
-        tts?.setSpeechRate(speed)
-        tts?.setPitch(pitch)
+        tts?.setSpeechRate(0.70f + (speedProgress / 100f) * 0.70f)
+        tts?.setPitch(0.80f + (pitchProgress / 100f) * 0.40f)
 
-        // Привязываем голос TTS к ползунку громкости уведомлений
+        requestDuckAudioFocus(audioManager)
+
+        val spokenText = SpeechTextNormalizer.format(appName)
         val params = Bundle().apply {
             putInt(TextToSpeech.Engine.KEY_PARAM_STREAM, AudioManager.STREAM_NOTIFICATION)
         }
 
         val res = tts?.speak(
-            appName,
+            spokenText,
             queueMode,
             params,
             "app_name_${System.currentTimeMillis()}"
         ) ?: TextToSpeech.ERROR
 
         if (res != TextToSpeech.SUCCESS) {
+            releaseAudioFocus()
             Log.e("VoiceNotify", "speak() вернул ошибку ($res) — перезапускаем TTS")
             pendingPhrases.add(appName to queueMode)
             initTts()
         } else {
-            Log.d("VoiceNotify", "Озвучиваем (громкость уведомлений=$notifVolume): $appName")
+            Log.d("VoiceNotify", "Озвучиваем (голос=${chosenVoice?.name}, громкость=$notifVolume): $spokenText")
         }
+    }
+
+    private fun requestDuckAudioFocus(audioManager: AudioManager) {
+        releaseAudioFocus()
+        val attrs = AudioAttributes.Builder()
+            .setUsage(AudioAttributes.USAGE_ASSISTANCE_ACCESSIBILITY)
+            .setContentType(AudioAttributes.CONTENT_TYPE_SPEECH)
+            .build()
+        val req = AudioFocusRequest.Builder(AudioManager.AUDIOFOCUS_GAIN_TRANSIENT_MAY_DUCK)
+            .setAudioAttributes(attrs)
+            .build()
+        if (audioManager.requestAudioFocus(req) == AudioManager.AUDIOFOCUS_REQUEST_GRANTED) {
+            activeFocusRequest = req
+        }
+    }
+
+    private fun releaseAudioFocus() {
+        val req = activeFocusRequest ?: return
+        activeFocusRequest = null
+        val audioManager = getSystemService(Context.AUDIO_SERVICE) as AudioManager
+        audioManager.abandonAudioFocusRequest(req)
     }
 }

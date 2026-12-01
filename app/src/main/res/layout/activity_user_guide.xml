@@ -27,7 +27,7 @@
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:layout_marginTop="6dp"
-            android:text="Как настроить озвучку уведомлений за 1 минуту"
+            android:text="Настройка приложения за 6 простых шагов"
             android:textColor="@color/vn_text_muted"
             android:textSize="13sp" />
 
@@ -59,14 +59,24 @@
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
                     android:layout_marginTop="4dp"
-                    android:text="В настройках Android включите тумблер напротив «Говорящие Уведомления». Приложение читает только имя программы-источника, текст писем не считывается."
+                    android:text="Включите тумблер напротив «Говорящие Уведомления». Программа читает только название приложения и (если включена опция контактов) имя отправителя из заголовка. Текст самих сообщений не читается, не сохраняется и никуда не передаётся.\n\nЕсли на Android 13–15 тумблер не включается («Ограниченные настройки»): откройте Настройки → Приложения → Говорящие Уведомления → ⋮ (в углу) → Разрешить ограниченные настройки."
                     android:textColor="@color/vn_text_secondary"
                     android:textSize="13sp" />
+
+                <com.google.android.material.button.MaterialButton
+                    android:id="@+id/btn_guide_open_notif"
+                    style="@style/Widget.Material3.Button.TextButton"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:paddingHorizontal="0dp"
+                    android:text="Открыть доступ к уведомлениям →"
+                    android:textAllCaps="false"
+                    android:textColor="@color/vn_accent" />
 
                 <View
                     android:layout_width="match_parent"
                     android:layout_height="1dp"
-                    android:layout_marginVertical="14dp"
+                    android:layout_marginVertical="10dp"
                     android:background="@color/vn_border_hairline" />
 
                 <TextView
@@ -81,14 +91,24 @@
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
                     android:layout_marginTop="4dp"
-                    android:text="В разделе «Наушники и тихие часы» настройте режим работы и ночное расписание. Также нажмите «Отключить оптимизацию батареи» на главном экране для стабильного фона."
+                    android:text="В разделе «Наушники и тихие часы» выберите режим работы (всегда, только в наушниках или только Bluetooth) и ночное расписание. Обязательно снимите ограничения батареи, чтобы Android не останавливал озвучку в кармане."
                     android:textColor="@color/vn_text_secondary"
                     android:textSize="13sp" />
+
+                <com.google.android.material.button.MaterialButton
+                    android:id="@+id/btn_guide_open_battery"
+                    style="@style/Widget.Material3.Button.TextButton"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:paddingHorizontal="0dp"
+                    android:text="Настроить оптимизацию батареи →"
+                    android:textAllCaps="false"
+                    android:textColor="@color/vn_accent" />
 
                 <View
                     android:layout_width="match_parent"
                     android:layout_height="1dp"
-                    android:layout_marginVertical="14dp"
+                    android:layout_marginVertical="10dp"
                     android:background="@color/vn_border_hairline" />
 
                 <TextView
@@ -103,7 +123,7 @@
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
                     android:layout_marginTop="4dp"
-                    android:text="Отметьте нужные программы галочками. В разделе «Настройка названий» можно задать короткие фразы (например, «ТГ» или «ВБ»)."
+                    android:text="Отметьте нужные программы галочками. В разделе «Настройка названий» можно задать короткие фразы (например, «ТГ» или «ВБ») и сразу прослушать их."
                     android:textColor="@color/vn_text_secondary"
                     android:textSize="13sp" />
 
@@ -116,7 +136,7 @@
                 <TextView
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
-                    android:text="04. Отключите стандартный звук уведомлений"
+                    android:text="04. Озвучка имени контакта"
                     android:textColor="@color/vn_text_primary"
                     android:textSize="15sp"
                     android:textStyle="bold" />
@@ -125,7 +145,7 @@
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
                     android:layout_marginTop="4dp"
-                    android:text="Чтобы системный сигнал не накладывался на голос, откройте Настройки телефона → Звук и вибрация → Звук уведомлений по умолчанию и выберите «Нет звука» (или отключите звук для нужных приложений). Ползунок громкости уведомлений оставьте включённым."
+                    android:text="В разделе «Контакты для озвучки» включите тумблер и выберите режим: «Только выбранные» или «Все отправители». Нажмите карандаш, чтобы задать короткую фразу (например, «Жена» вместо «Жена Теле2»). Незнакомые контакты из мессенджеров сами появляются вверху списка после первого уведомления или добавляются вручную кнопкой «+»."
                     android:textColor="@color/vn_text_secondary"
                     android:textSize="13sp" />
 
@@ -138,7 +158,7 @@
                 <TextView
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
-                    android:text="05. Пробный период 3 дня и полная версия"
+                    android:text="05. Голос, громкость и системный звук"
                     android:textColor="@color/vn_text_primary"
                     android:textSize="15sp"
                     android:textStyle="bold" />
@@ -147,7 +167,39 @@
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
                     android:layout_marginTop="4dp"
-                    android:text="Первые 3 дня все функции работают бесплатно. После завершения пробного периода можно оформить разовую покупку Pro через RuStore."
+                    android:text="Чтобы стандартный сигнал не перебивал речь, откройте Настройки телефона → Звук и вибрация → Звук уведомлений по умолчанию и выберите «Нет звука» (ползунок громкости уведомлений при этом не убирайте в ноль!). В беззвучном режиме и режиме вибрации озвучка отключается намеренно. Если голоса нет или звучит акцент — зайдите в «Настройки голоса» → «Скачать голоса»."
+                    android:textColor="@color/vn_text_secondary"
+                    android:textSize="13sp" />
+
+                <com.google.android.material.button.MaterialButton
+                    android:id="@+id/btn_guide_open_voice"
+                    style="@style/Widget.Material3.Button.TextButton"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:paddingHorizontal="0dp"
+                    android:text="Открыть настройки голоса →"
+                    android:textAllCaps="false"
+                    android:textColor="@color/vn_accent" />
+
+                <View
+                    android:layout_width="match_parent"
+                    android:layout_height="1dp"
+                    android:layout_marginVertical="10dp"
+                    android:background="@color/vn_border_hairline" />
+
+                <TextView
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:text="06. Пробный период 3 дня и полная версия"
+                    android:textColor="@color/vn_text_primary"
+                    android:textSize="15sp"
+                    android:textStyle="bold" />
+
+                <TextView
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="4dp"
+                    android:text="Первые 3 дня все функции работают бесплатно. После завершения пробного периода все настройки остаются доступны, а озвучка возобновляется после разовой покупки Pro через RuStore."
                     android:textColor="@color/vn_text_secondary"
                     android:textSize="13sp" />
             </LinearLayout>

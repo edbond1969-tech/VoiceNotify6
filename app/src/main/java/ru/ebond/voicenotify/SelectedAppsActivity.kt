@@ -2,6 +2,7 @@ package ru.ebond.voicenotify
 
 import android.app.AlertDialog
 import android.content.Context
+import android.content.SharedPreferences
 import android.os.Bundle
 import android.text.InputType
 import android.widget.EditText
@@ -13,9 +14,9 @@ import androidx.recyclerview.widget.RecyclerView
 
 class SelectedAppsActivity : AppCompatActivity() {
 
+    private lateinit var prefs: SharedPreferences
     private lateinit var adapter: SelectedAppsAdapter
     private val appList = mutableListOf<AppInfo>()
-    private lateinit var prefs: android.content.SharedPreferences
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -23,7 +24,6 @@ class SelectedAppsActivity : AppCompatActivity() {
         setContentView(R.layout.activity_selected_apps)
 
         prefs = getSharedPreferences("VoiceNotifyPrefs", Context.MODE_PRIVATE)
-
         loadSelectedApps()
 
         val recyclerView = findViewById<RecyclerView>(R.id.recyclerViewSelected)
@@ -34,11 +34,8 @@ class SelectedAppsActivity : AppCompatActivity() {
             appList = appList,
             onEditClick = { appInfo -> showRenameDialog(appInfo) },
             onPlayClick = { appInfo ->
-                // Логика прослушивания
                 val customName = prefs.getString("custom_name_${appInfo.packageName}", null)
                 val textToSpeak = if (!customName.isNullOrBlank()) customName else appInfo.appName
-
-                // Вызываем TTS из нашего Application класса
                 (application as VoiceNotifyApp).speakAppName(textToSpeak)
                 Toast.makeText(this, "Озвучиваем: $textToSpeak", Toast.LENGTH_SHORT).show()
             }
@@ -50,7 +47,6 @@ class SelectedAppsActivity : AppCompatActivity() {
         appList.clear()
         val savedApps = prefs.getStringSet("enabled_apps", emptySet()) ?: emptySet()
         val packages = packageManager.getInstalledPackages(0)
-
         for (pkg in packages) {
             if (savedApps.contains(pkg.packageName)) {
                 val appInfo = pkg.applicationInfo ?: continue
@@ -63,7 +59,6 @@ class SelectedAppsActivity : AppCompatActivity() {
 
     private fun showRenameDialog(appInfo: AppInfo) {
         val currentCustomName = prefs.getString("custom_name_${appInfo.packageName}", "") ?: ""
-
         val input = EditText(this)
         input.setText(currentCustomName)
         input.hint = "Оригинал: ${appInfo.appName}"
@@ -79,7 +74,7 @@ class SelectedAppsActivity : AppCompatActivity() {
         input.layoutParams = params
         container.addView(input)
 
-        AlertDialog.Builder(this)
+        val dialog = AlertDialog.Builder(this)
             .setTitle("Настройка озвучки")
             .setMessage("Введите название, которое услышите (например, ТГ). Очистите поле для сброса.")
             .setView(container)
@@ -90,12 +85,20 @@ class SelectedAppsActivity : AppCompatActivity() {
                 } else {
                     prefs.edit().putString("custom_name_${appInfo.packageName}", newName).apply()
                 }
-
                 loadSelectedApps()
                 adapter.notifyDataSetChanged()
                 Toast.makeText(this, "Сохранено", Toast.LENGTH_SHORT).show()
             }
+            .setNeutralButton("Прослушать", null)
             .setNegativeButton("Отмена", null)
-            .show()
+            .create()
+
+        dialog.setOnShowListener {
+            dialog.getButton(AlertDialog.BUTTON_NEUTRAL).setOnClickListener {
+                val preview = input.text.toString().trim().ifEmpty { appInfo.appName }
+                (application as VoiceNotifyApp).speakAppName(preview)
+            }
+        }
+        dialog.show()
     }
 }

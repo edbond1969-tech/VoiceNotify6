@@ -61,22 +61,58 @@
                 android:textSize="13sp" />
         </RadioGroup>
 
-        <EditText
-            android:id="@+id/etSearchContacts"
+        <TextView
+            android:id="@+id/tvContactsModeHint"
             android:layout_width="match_parent"
-            android:layout_height="46dp"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="2dp"
+            android:text="Озвучиваются только отмеченные галочкой контакты"
+            android:textColor="@color/vn_text_muted"
+            android:textSize="12sp" />
+
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
             android:layout_marginTop="10dp"
-            android:background="@color/vn_bg_subtle"
-            android:drawableStart="@android:drawable/ic_menu_search"
-            android:drawablePadding="10dp"
-            android:hint="Поиск контакта..."
-            android:imeOptions="actionSearch"
-            android:inputType="text"
-            android:maxLines="1"
-            android:paddingHorizontal="12dp"
-            android:textColor="@color/vn_text_primary"
-            android:textColorHint="@color/vn_text_muted"
-            android:textSize="14sp" />
+            android:gravity="center_vertical"
+            android:orientation="horizontal">
+
+            <EditText
+                android:id="@+id/etSearchContacts"
+                android:layout_width="0dp"
+                android:layout_height="46dp"
+                android:layout_weight="1"
+                android:background="@color/vn_bg_subtle"
+                android:drawableStart="@android:drawable/ic_menu_search"
+                android:drawablePadding="10dp"
+                android:hint="Поиск контакта..."
+                android:imeOptions="actionSearch"
+                android:inputType="text"
+                android:maxLines="1"
+                android:paddingHorizontal="12dp"
+                android:textColor="@color/vn_text_primary"
+                android:textColorHint="@color/vn_text_muted"
+                android:textSize="14sp" />
+
+            <com.google.android.material.button.MaterialButton
+                android:id="@+id/btnAddContact"
+                style="@style/Widget.Material3.Button.TonalButton"
+                android:layout_width="46dp"
+                android:layout_height="46dp"
+                android:layout_marginStart="8dp"
+                android:contentDescription="Добавить отправителя вручную"
+                android:insetLeft="0dp"
+                android:insetTop="0dp"
+                android:insetRight="0dp"
+                android:insetBottom="0dp"
+                android:padding="0dp"
+                app:backgroundTint="@color/vn_accent_tint"
+                app:cornerRadius="12dp"
+                app:icon="@drawable/ic_vn_add"
+                app:iconGravity="textStart"
+                app:iconPadding="0dp"
+                app:iconTint="@color/vn_accent" />
+        </LinearLayout>
     </LinearLayout>
 
     <View

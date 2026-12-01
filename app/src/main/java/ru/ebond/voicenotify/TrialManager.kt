@@ -1,57 +1,61 @@
 package ru.ebond.voicenotify
 
 import android.content.Context
-import android.content.SharedPreferences
 import java.util.concurrent.TimeUnit
 
 object TrialManager {
-    private const val PREFS_NAME = "TrialPrefs"
-    private const val KEY_INSTALL_TIME = "install_time"
+    private const val MAIN_PREFS = "VoiceNotifyPrefs"
+    private const val LEGACY_PREFS = "TrialPrefs"
+    private const val KEY_FIRST_LAUNCH = "first_launch_time"
+    private const val KEY_LEGACY_INSTALL = "install_time"
     private const val KEY_IS_PRO = "is_pro"
     private const val TRIAL_DAYS = 3
 
-    private fun getPrefs(context: Context): SharedPreferences {
-        return context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
-    }
-
-    // Вызывать при старте приложения (в MainActivity)
     fun initTrial(context: Context) {
-        val prefs = getPrefs(context)
-        // Если время установки еще не сохранено, сохраняем текущее
-        if (prefs.getLong(KEY_INSTALL_TIME, 0L) == 0L) {
-            prefs.edit().putLong(KEY_INSTALL_TIME, System.currentTimeMillis()).apply()
+        val main = context.getSharedPreferences(MAIN_PREFS, Context.MODE_PRIVATE)
+        val legacy = context.getSharedPreferences(LEGACY_PREFS, Context.MODE_PRIVATE)
+
+        val existing = main.getLong(KEY_FIRST_LAUNCH, 0L)
+            .takeIf { it > 0L }
+            ?: legacy.getLong(KEY_LEGACY_INSTALL, 0L).takeIf { it > 0L }
+            ?: System.currentTimeMillis()
+
+        if (main.getLong(KEY_FIRST_LAUNCH, 0L) == 0L) {
+            main.edit().putLong(KEY_FIRST_LAUNCH, existing).apply()
+        }
+        if (legacy.getLong(KEY_LEGACY_INSTALL, 0L) == 0L) {
+            legacy.edit().putLong(KEY_LEGACY_INSTALL, existing).apply()
+        }
+
+        if (legacy.getBoolean(KEY_IS_PRO, false) && !main.getBoolean(KEY_IS_PRO, false)) {
+            main.edit().putBoolean(KEY_IS_PRO, true).apply()
         }
     }
 
-    // Проверяет, можно ли пользоваться приложением (триал активен или куплено)
-    fun isAccessAllowed(context: Context): Boolean {
-        // Если куплено — всегда разрешаем
-        if (isPro(context)) return true
-
-        val installTime = getPrefs(context).getLong(KEY_INSTALL_TIME, System.currentTimeMillis())
-        val currentTime = System.currentTimeMillis()
-        val diffInMillis = currentTime - installTime
-        val diffInDays = TimeUnit.MILLISECONDS.toDays(diffInMillis)
-
-        return diffInDays < TRIAL_DAYS
-    }
-
-    // Сколько дней осталось
-    fun getDaysLeft(context: Context): Int {
-        if (isPro(context)) return 999 // Бесконечно
-        val installTime = getPrefs(context).getLong(KEY_INSTALL_TIME, System.currentTimeMillis())
-        val diffInMillis = System.currentTimeMillis() - installTime
-        val diffInDays = TimeUnit.MILLISECONDS.toDays(diffInMillis).toInt()
-        return (TRIAL_DAYS - diffInDays).coerceAtLeast(0)
-    }
-
-    // Проверка, куплено ли приложение
     fun isPro(context: Context): Boolean {
-        return getPrefs(context).getBoolean(KEY_IS_PRO, false)
+        val main = context.getSharedPreferences(MAIN_PREFS, Context.MODE_PRIVATE)
+        val legacy = context.getSharedPreferences(LEGACY_PREFS, Context.MODE_PRIVATE)
+        return main.getBoolean(KEY_IS_PRO, false) || legacy.getBoolean(KEY_IS_PRO, false)
     }
 
-    // Сохранить статус покупки (вызывается после успешной оплаты)
     fun setPro(context: Context, isPro: Boolean) {
-        getPrefs(context).edit().putBoolean(KEY_IS_PRO, isPro).apply()
+        context.getSharedPreferences(MAIN_PREFS, Context.MODE_PRIVATE)
+            .edit().putBoolean(KEY_IS_PRO, isPro).apply()
+        context.getSharedPreferences(LEGACY_PREFS, Context.MODE_PRIVATE)
+            .edit().putBoolean(KEY_IS_PRO, isPro).apply()
+    }
+
+    fun isAccessAllowed(context: Context): Boolean {
+        if (isPro(context)) return true
+        return getDaysLeft(context) > 0
+    }
+
+    fun getDaysLeft(context: Context): Int {
+        if (isPro(context)) return 999
+        initTrial(context)
+        val main = context.getSharedPreferences(MAIN_PREFS, Context.MODE_PRIVATE)
+        val installTime = main.getLong(KEY_FIRST_LAUNCH, System.currentTimeMillis())
+        val diffInDays = TimeUnit.MILLISECONDS.toDays(System.currentTimeMillis() - installTime).toInt()
+        return (TRIAL_DAYS - diffInDays).coerceAtLeast(0)
     }
 }
