@@ -60,6 +60,9 @@
         <activity
             android:name=".UserGuideActivity"
             android:exported="false" />
+        <activity
+            android:name=".PhoneticDictionaryActivity"
+            android:exported="false" />
 
         <service
             android:name=".NotificationListener"

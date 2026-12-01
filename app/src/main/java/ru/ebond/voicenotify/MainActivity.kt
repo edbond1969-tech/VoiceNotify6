@@ -1,265 +1,292 @@
 package ru.ebond.voicenotify
 
-import android.Manifest
-import android.app.AlertDialog
+import android.annotation.SuppressLint
+import android.content.Context
 import android.content.Intent
-import android.content.SharedPreferences
-import android.content.pm.PackageManager
+import android.content.res.ColorStateList
 import android.net.Uri
-import android.os.Build
 import android.os.Bundle
 import android.os.PowerManager
 import android.provider.Settings
 import android.view.View
-import android.widget.Button
 import android.widget.TextView
 import android.widget.Toast
-import androidx.activity.result.contract.ActivityResultContracts
+import androidx.appcompat.app.AlertDialog
 import androidx.appcompat.app.AppCompatActivity
 import androidx.core.content.ContextCompat
+import com.google.android.material.button.MaterialButton
 import com.google.android.material.materialswitch.MaterialSwitch
 
 class MainActivity : AppCompatActivity() {
 
-    private lateinit var prefs: SharedPreferences
+    private lateinit var tvServiceStatusTitle: TextView
+    private lateinit var tvProBadge: TextView
+    private lateinit var tvServiceStatusSubtitle: TextView
+    private lateinit var btnFixServiceStatus: MaterialButton
     private lateinit var switchMasterVoice: MaterialSwitch
 
-    private val requestNotifPermission =
-        registerForActivityResult(ActivityResultContracts.RequestPermission()) { }
+    private lateinit var tvBatteryTitle: TextView
+    private lateinit var tvBatterySubtitle: TextView
+    private lateinit var btnBatteryOptimization: MaterialButton
+
+    private lateinit var cardSubscription: View
+    private lateinit var tvSubscriptionStatus: TextView
+    private lateinit var tvSubscriptionDetails: TextView
+    private lateinit var btnBuyPro: MaterialButton
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         supportActionBar?.hide()
         setContentView(R.layout.activity_main)
 
-        prefs = getSharedPreferences("VoiceNotifyPrefs", MODE_PRIVATE)
         TrialManager.initTrial(this)
+        val prefs = getSharedPreferences("VoiceNotifyPrefs", Context.MODE_PRIVATE)
+        if (!prefs.contains("first_launch_time")) {
+            prefs.edit().putLong("first_launch_time", System.currentTimeMillis()).apply()
+        }
+
+        tvServiceStatusTitle = findViewById(R.id.tvServiceStatusTitle)
+        tvProBadge = findViewById(R.id.tvProBadge)
+        tvServiceStatusSubtitle = findViewById(R.id.tvServiceStatusSubtitle)
+        btnFixServiceStatus = findViewById(R.id.btnFixServiceStatus)
         switchMasterVoice = findViewById(R.id.switchMasterVoice)
 
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
-            ContextCompat.checkSelfPermission(this, Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED
-        ) {
-            requestNotifPermission.launch(Manifest.permission.POST_NOTIFICATIONS)
-        }
+        tvBatteryTitle = findViewById(R.id.tvBatteryTitle)
+        tvBatterySubtitle = findViewById(R.id.tvBatterySubtitle)
+        btnBatteryOptimization = findViewById(R.id.btn_battery_optimization)
 
-        val isMasterEnabled = prefs.getBoolean("master_voice_enabled", true)
-        if (isMasterEnabled) {
-            ContextCompat.startForegroundService(this, Intent(this, KeepAliveService::class.java))
-        }
+        cardSubscription = findViewById(R.id.cardSubscription)
+        tvSubscriptionStatus = findViewById(R.id.tvSubscriptionStatus)
+        tvSubscriptionDetails = findViewById(R.id.tvSubscriptionDetails)
+        btnBuyPro = findViewById(R.id.btn_buy_pro)
 
-        if (!isNotificationServiceEnabled()) {
-            Toast.makeText(this, "Пожалуйста, разрешите доступ к уведомлениям!", Toast.LENGTH_LONG).show()
-            startActivity(Intent("android.settings.ACTION_NOTIFICATION_LISTENER_SETTINGS"))
-        }
-
-        findViewById<Button>(R.id.btn_app_list).setOnClickListener {
-            startActivity(Intent(this, AppListActivity::class.java))
-        }
-
-        findViewById<Button>(R.id.btn_selected_apps).setOnClickListener {
-            startActivity(Intent(this, SelectedAppsActivity::class.java))
-        }
-
-        findViewById<Button>(R.id.btn_contacts).setOnClickListener {
-            startActivity(Intent(this, ContactsActivity::class.java))
-        }
-
-        findViewById<Button>(R.id.btn_voice_settings).setOnClickListener {
-            startActivity(Intent(this, VoiceSettingsActivity::class.java))
-        }
-
-        findViewById<Button>(R.id.btn_audio_quiet).setOnClickListener {
-            startActivity(Intent(this, AudioQuietActivity::class.java))
-        }
-
-        findViewById<Button>(R.id.btn_user_guide).setOnClickListener {
+        // Шапка: Инструкция и быстрый Тест
+        findViewById<View>(R.id.btn_user_guide).setOnClickListener {
             startActivity(Intent(this, UserGuideActivity::class.java))
         }
 
-        findViewById<Button>(R.id.btn_battery_optimization).setOnClickListener {
-            showBatteryOptimizationDialog()
+        findViewById<View>(R.id.btn_test_home).setOnClickListener {
+            if (!isTrialOrProActive()) {
+                Toast.makeText(
+                    this,
+                    "Пробный период завершён. Оформите Pro для озвучки.",
+                    Toast.LENGTH_SHORT
+                ).show()
+                return@setOnClickListener
+            }
+            (application as VoiceNotifyApp).speakAppName("Телеграм. Так звучит входящее уведомление")
         }
 
-        findViewById<Button>(R.id.btnFixServiceStatus).setOnClickListener {
-            startActivity(Intent("android.settings.ACTION_NOTIFICATION_LISTENER_SETTINGS"))
+        // Быстрая кнопка дезактивации / паузы
+        val masterEnabled = prefs.getBoolean("voice_master_enabled", true)
+        switchMasterVoice.isChecked = masterEnabled
+        if (masterEnabled && isNotificationServiceEnabled()) {
+            startKeepAliveServiceSafe()
+        }
+
+        switchMasterVoice.setOnCheckedChangeListener { _, isChecked ->
+            prefs.edit().putBoolean("voice_master_enabled", isChecked).apply()
+            if (isChecked) {
+                if (isNotificationServiceEnabled()) {
+                    startKeepAliveServiceSafe()
+                }
+                Toast.makeText(this, "Озвучка уведомлений включена", Toast.LENGTH_SHORT).show()
+            } else {
+                stopService(Intent(this, KeepAliveService::class.java))
+                Toast.makeText(this, "Озвучка поставлена на паузу", Toast.LENGTH_SHORT).show()
+            }
+            updateServiceStatus()
+        }
+
+        btnFixServiceStatus.setOnClickListener {
+            startActivity(Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS))
+        }
+
+        // Работа с батареей (оставлена только на главном экране)
+        btnBatteryOptimization.setOnClickListener {
+            handleBatteryOptimizationClick()
+        }
+
+        // Оформление Pro
+        btnBuyPro.setOnClickListener {
+            launchRuStorePurchase()
+        }
+
+        // Сетка 2x2 + нижняя строка
+        findViewById<View>(R.id.btn_app_list).setOnClickListener {
+            startActivity(Intent(this, AppListActivity::class.java))
+        }
+
+        findViewById<View>(R.id.btn_selected_apps).setOnClickListener {
+            startActivity(Intent(this, SelectedAppsActivity::class.java))
+        }
+
+        findViewById<View>(R.id.btn_contacts).setOnClickListener {
+            startActivity(Intent(this, ContactsActivity::class.java))
+        }
+
+        findViewById<View>(R.id.btn_voice_settings).setOnClickListener {
+            startActivity(Intent(this, VoiceSettingsActivity::class.java))
+        }
+
+        findViewById<View>(R.id.btn_audio_quiet).setOnClickListener {
+            startActivity(Intent(this, AudioQuietActivity::class.java))
         }
     }
 
     override fun onResume() {
         super.onResume()
-        bindMasterSwitch()
-        updateServiceStatusCard()
-        updateActionSummaries()
+        updateServiceStatus()
+        updateBatteryStatus()
         checkSubscriptionStatus()
     }
 
-    private fun bindMasterSwitch() {
-        switchMasterVoice.setOnCheckedChangeListener(null)
-        switchMasterVoice.isChecked = prefs.getBoolean("master_voice_enabled", true)
-        switchMasterVoice.setOnCheckedChangeListener { _, isChecked ->
-            prefs.edit().putBoolean("master_voice_enabled", isChecked).apply()
-            val serviceIntent = Intent(this, KeepAliveService::class.java)
-            if (isChecked) {
-                ContextCompat.startForegroundService(this, serviceIntent)
-                Toast.makeText(this, "Озвучка уведомлений включена", Toast.LENGTH_SHORT).show()
-            } else {
-                (application as VoiceNotifyApp).stopSpeaking()
-                stopService(serviceIntent)
-                Toast.makeText(this, "Приложение на паузе", Toast.LENGTH_SHORT).show()
-            }
-            updateServiceStatusCard()
-        }
-    }
-
-    private fun updateServiceStatusCard() {
-        val tvTitle = findViewById<TextView>(R.id.tvServiceStatusTitle)
-        val tvSub = findViewById<TextView>(R.id.tvServiceStatusSubtitle)
-        val btnFix = findViewById<Button>(R.id.btnFixServiceStatus)
-        val isMasterEnabled = prefs.getBoolean("master_voice_enabled", true)
+    private fun updateServiceStatus() {
+        val prefs = getSharedPreferences("VoiceNotifyPrefs", Context.MODE_PRIVATE)
+        val masterEnabled = prefs.getBoolean("voice_master_enabled", true)
+        val accessGranted = isNotificationServiceEnabled()
 
         when {
-            !isMasterEnabled -> {
-                tvTitle.text = "Приложение на паузе"
-                tvTitle.setTextColor(ContextCompat.getColor(this, R.color.vn_warning))
-                tvSub.text = "Озвучка отключена. Переключите тумблер, чтобы возобновить"
-                btnFix.visibility = View.GONE
+            !masterEnabled -> {
+                tvServiceStatusTitle.text = "Озвучка на паузе"
+                tvServiceStatusTitle.setTextColor(ContextCompat.getColor(this, R.color.vn_warning))
+                tvServiceStatusSubtitle.text = "Все уведомления сейчас игнорируются"
+                btnFixServiceStatus.visibility = View.GONE
             }
-            isNotificationServiceEnabled() -> {
-                tvTitle.text = "Приложение активно"
-                tvTitle.setTextColor(ContextCompat.getColor(this, R.color.vn_success))
-                tvSub.text = if (isBatteryIgnored()) {
-                    "Доступ выдан · батарея без ограничений"
-                } else {
-                    "Доступ выдан · отключите оптимизацию батареи для надёжности"
-                }
-                btnFix.visibility = View.GONE
+            !accessGranted -> {
+                tvServiceStatusTitle.text = "Нет доступа к уведомлениям"
+                tvServiceStatusTitle.setTextColor(ContextCompat.getColor(this, R.color.vn_warning))
+                tvServiceStatusSubtitle.text = "Выдайте разрешение, чтобы приложение слышало уведомления"
+                btnFixServiceStatus.visibility = View.VISIBLE
             }
             else -> {
-                tvTitle.text = "Требуется доступ к уведомлениям"
-                tvTitle.setTextColor(ContextCompat.getColor(this, R.color.vn_warning))
-                tvSub.text = "Нажмите «Включить», чтобы приложение слышало уведомления"
-                btnFix.visibility = View.VISIBLE
+                tvServiceStatusTitle.text = "Озвучка активна"
+                tvServiceStatusTitle.setTextColor(ContextCompat.getColor(this, R.color.vn_success))
+                val count = (prefs.getStringSet("enabled_apps", emptySet()) ?: emptySet()).size
+                tvServiceStatusSubtitle.text = "Доступ включён · Выбрано приложений: $count"
+                btnFixServiceStatus.visibility = View.GONE
             }
         }
     }
 
-    private fun updateActionSummaries() {
-        val enabledAppsCount = (prefs.getStringSet("enabled_apps", emptySet()) ?: emptySet()).size
-        findViewById<Button>(R.id.btn_app_list).text = if (enabledAppsCount > 0) {
-            "Выбрать приложения для озвучки ($enabledAppsCount)"
+    private fun updateBatteryStatus() {
+        val pm = getSystemService(Context.POWER_SERVICE) as PowerManager
+        val ignoring = pm.isIgnoringBatteryOptimizations(packageName)
+
+        if (ignoring) {
+            tvBatteryTitle.text = "Работа в фоновом режиме включена"
+            tvBatteryTitle.setTextColor(ContextCompat.getColor(this, R.color.vn_success))
+            tvBatterySubtitle.text = "Без ограничений батареи — озвучка не усыпляется в фоне"
+
+            btnBatteryOptimization.text = "Проверить"
+            btnBatteryOptimization.setTextColor(ContextCompat.getColor(this, R.color.vn_text_secondary))
+            btnBatteryOptimization.iconTint =
+                ColorStateList.valueOf(ContextCompat.getColor(this, R.color.vn_success))
+            btnBatteryOptimization.backgroundTintList =
+                ColorStateList.valueOf(ContextCompat.getColor(this, R.color.vn_bg_subtle))
         } else {
-            "Выбрать приложения для озвучки"
+            tvBatteryTitle.text = "Оптимизация батареи"
+            tvBatteryTitle.setTextColor(ContextCompat.getColor(this, R.color.vn_warning))
+            tvBatterySubtitle.text = "Нужно включить для стабильной работы в фоновом режиме"
+
+            btnBatteryOptimization.text = "Включить"
+            btnBatteryOptimization.setTextColor(ContextCompat.getColor(this, R.color.vn_warning))
+            btnBatteryOptimization.iconTint =
+                ColorStateList.valueOf(ContextCompat.getColor(this, R.color.vn_warning))
+            btnBatteryOptimization.backgroundTintList =
+                ColorStateList.valueOf(ContextCompat.getColor(this, R.color.vn_warning_tint))
+        }
+    }
+
+    @SuppressLint("BatteryLife")
+    private fun handleBatteryOptimizationClick() {
+        val pm = getSystemService(Context.POWER_SERVICE) as PowerManager
+        if (pm.isIgnoringBatteryOptimizations(packageName)) {
+            AlertDialog.Builder(this)
+                .setTitle("Работа в фоновом режиме включена")
+                .setMessage(
+                    "Приложение уже работает без ограничений батареи. " +
+                            "На смартфонах Xiaomi, Samsung и Huawei при необходимости также " +
+                            "проверьте «Автозапуск» в системных настройках."
+                )
+                .setPositiveButton("Системные настройки") { _, _ ->
+                    openBatterySettingsFallback()
+                }
+                .setNegativeButton("Закрыть", null)
+                .show()
+            return
         }
 
-        val contactsEnabled = prefs.getBoolean("speak_contacts_enabled", false)
-        val contactsMode = prefs.getString("contacts_mode", "selected_only") ?: "selected_only"
-        val contactsCount = (prefs.getStringSet("enabled_contacts", emptySet()) ?: emptySet()).size
-        findViewById<Button>(R.id.btn_contacts).text = when {
-            !contactsEnabled -> "Контакты для озвучки (выкл.)"
-            contactsMode == "all" -> "Контакты для озвучки (все)"
-            else -> "Контакты для озвучки ($contactsCount)"
+        try {
+            val intent = Intent(Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS).apply {
+                data = Uri.parse("package:$packageName")
+            }
+            startActivity(intent)
+        } catch (_: Exception) {
+            openBatterySettingsFallback()
         }
+    }
 
-        val audioRule = prefs.getString("audio_route_rule", "all") ?: "all"
-        val quietEnabled = prefs.getBoolean("quiet_enabled", false)
-        val audioLabel = when (audioRule) {
-            "headphones_only" -> "наушники"
-            "bluetooth_only" -> "Bluetooth"
-            else -> "всегда"
-        }
-        val quietLabel = if (quietEnabled) "тихие часы вкл." else "тихие часы выкл."
-        findViewById<Button>(R.id.btn_audio_quiet).text = "Наушники ($audioLabel) и $quietLabel"
-
-        findViewById<Button>(R.id.btn_battery_optimization).text = if (isBatteryIgnored()) {
-            "Оптимизация батареи: отключена ✓"
-        } else {
-            "Отключить оптимизацию батареи"
+    private fun openBatterySettingsFallback() {
+        try {
+            startActivity(Intent(Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS))
+        } catch (_: Exception) {
+            startActivity(Intent(Settings.ACTION_SETTINGS))
         }
     }
 
     private fun checkSubscriptionStatus() {
-        val cardSubscription = findViewById<View>(R.id.cardSubscription)
-        val tvStatus = findViewById<TextView>(R.id.tvSubscriptionStatus)
-        val tvDetails = findViewById<TextView>(R.id.tvSubscriptionDetails)
-        val btnBuy = findViewById<Button>(R.id.btn_buy_pro)
+        val prefs = getSharedPreferences("VoiceNotifyPrefs", Context.MODE_PRIVATE)
+        val isPro = prefs.getBoolean("is_pro", false) || TrialManager.isPro(this)
 
-        if (TrialManager.isPro(this)) {
-            cardSubscription.visibility = View.VISIBLE
-            tvStatus.text = "Pro версия активна"
-            tvStatus.setTextColor(0xFF059669.toInt())
-            tvDetails.visibility = View.GONE
-            btnBuy.visibility = View.GONE
+        if (isPro) {
+            tvProBadge.visibility = View.VISIBLE
+            cardSubscription.visibility = View.GONE
             return
         }
 
+        tvProBadge.visibility = View.GONE
         cardSubscription.visibility = View.VISIBLE
-        tvDetails.visibility = View.VISIBLE
 
-        val daysLeft = TrialManager.getDaysLeft(this)
-        if (daysLeft > 0) {
-            tvStatus.text = "Пробный период: $daysLeft дн. бесплатно"
-            tvStatus.setTextColor(0xFF101828.toInt())
-            tvDetails.text = "Все настройки доступны всегда. Без оплаты после 3 дней озвучка приостанавливается."
-            btnBuy.visibility = View.VISIBLE
+        val firstLaunch = prefs.getLong("first_launch_time", System.currentTimeMillis())
+        val daysPassed = (System.currentTimeMillis() - firstLaunch) / (1000L * 60L * 60L * 24L)
+        val daysLeft = (3L - daysPassed).coerceAtLeast(0L)
+
+        if (daysLeft > 0L) {
+            tvSubscriptionStatus.text = "Пробный период: $daysLeft дн."
+            tvSubscriptionStatus.setTextColor(ContextCompat.getColor(this, R.color.vn_text_primary))
+            tvSubscriptionDetails.text = "Настройки доступны всегда"
         } else {
-            tvStatus.text = "Пробный период истёк"
-            tvStatus.setTextColor(0xFFBA1A1A.toInt())
-            tvDetails.text = "Все настройки открыты, но озвучка приостановлена. Оформите Pro для продолжения."
-            btnBuy.visibility = View.VISIBLE
-        }
-
-        btnBuy.setOnClickListener { showPaymentDialog() }
-    }
-
-    private fun showPaymentDialog() {
-        AlertDialog.Builder(this)
-            .setTitle("Покупка Pro версии")
-            .setMessage("Здесь подключается оплата через RuStore Pay.\n\nНажмите «Оплатить», чтобы разблокировать Pro навсегда.")
-            .setPositiveButton("Оплатить (Тест)") { _, _ ->
-                TrialManager.setPro(this, true)
-                Toast.makeText(this, "Оплата прошла успешно! Pro активирована.", Toast.LENGTH_LONG).show()
-                checkSubscriptionStatus()
-            }
-            .setNegativeButton("Отмена", null)
-            .show()
-    }
-
-    private fun showBatteryOptimizationDialog() {
-        if (isBatteryIgnored()) {
-            Toast.makeText(this, "Оптимизация батареи уже отключена для этого приложения", Toast.LENGTH_SHORT).show()
-            return
-        }
-        AlertDialog.Builder(this)
-            .setTitle("Важно для стабильной работы!")
-            .setMessage("Чтобы приложение не переставало озвучивать уведомления в кармане, разрешите работу без ограничений батареи.")
-            .setPositiveButton("Разрешить") { _, _ -> openBatterySettingsUniversal() }
-            .setNegativeButton("Понятно", null)
-            .show()
-    }
-
-    private fun openBatterySettingsUniversal() {
-        try {
-            startActivity(Intent(Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS).apply {
-                data = Uri.parse("package:$packageName")
-            })
-        } catch (_: Exception) {
-            try {
-                startActivity(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS).apply {
-                    data = Uri.parse("package:$packageName")
-                })
-            } catch (_: Exception) {
-                Toast.makeText(this, "Откройте настройки батареи для приложения вручную.", Toast.LENGTH_LONG).show()
-            }
+            tvSubscriptionStatus.text = "Пробный период завершён"
+            tvSubscriptionStatus.setTextColor(ContextCompat.getColor(this, R.color.vn_warning))
+            tvSubscriptionDetails.text = "Настройки открыты · для озвучки нужен Pro"
         }
     }
 
-    private fun isBatteryIgnored(): Boolean {
-        val pm = getSystemService(POWER_SERVICE) as PowerManager
-        return pm.isIgnoringBatteryOptimizations(packageName)
+    private fun isTrialOrProActive(): Boolean {
+        val prefs = getSharedPreferences("VoiceNotifyPrefs", Context.MODE_PRIVATE)
+        if (prefs.getBoolean("is_pro", false) || TrialManager.isPro(this)) return true
+        val firstLaunch = prefs.getLong("first_launch_time", System.currentTimeMillis())
+        val daysPassed = (System.currentTimeMillis() - firstLaunch) / (1000L * 60L * 60L * 24L)
+        return daysPassed < 3L
     }
 
     private fun isNotificationServiceEnabled(): Boolean {
         val flat = Settings.Secure.getString(contentResolver, "enabled_notification_listeners")
-        return flat != null && flat.contains(packageName)
+        return !flat.isNullOrEmpty() && flat.contains(packageName)
+    }
+
+    private fun startKeepAliveServiceSafe() {
+        try {
+            val intent = Intent(this, KeepAliveService::class.java)
+            ContextCompat.startForegroundService(this, intent)
+        } catch (_: Exception) {
+            // Игнорируем ограничения фона на некоторых прошивках при старте
+        }
+    }
+
+    private fun launchRuStorePurchase() {
+        // TODO: Подставьте сюда ваш вызов оплаты RuStore Pay из предыдущего MainActivity.kt
+        Toast.makeText(this, "Открытие оплаты Pro в RuStore...", Toast.LENGTH_SHORT).show()
     }
 }

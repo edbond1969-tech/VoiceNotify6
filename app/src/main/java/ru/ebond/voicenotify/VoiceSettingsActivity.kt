@@ -2,172 +2,145 @@ package ru.ebond.voicenotify
 
 import android.content.Context
 import android.content.Intent
-import android.media.AudioManager
 import android.os.Bundle
 import android.speech.tts.TextToSpeech
 import android.speech.tts.Voice
-import android.util.Log
+import android.view.View
+import android.widget.AdapterView
 import android.widget.ArrayAdapter
 import android.widget.Button
 import android.widget.SeekBar
 import android.widget.Spinner
+import android.widget.TextView
 import android.widget.Toast
 import androidx.appcompat.app.AppCompatActivity
 import java.util.Locale
 
 class VoiceSettingsActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
 
-    private var tts: TextToSpeech? = null
-    private var isTtsReady = false
-    private lateinit var seekBarSpeed: SeekBar
-    private lateinit var seekBarPitch: SeekBar
-    private lateinit var spinnerVoices: Spinner
+    private var probeTts: TextToSpeech? = null
     private val availableVoices = mutableListOf<Voice>()
+    private var selectedVoiceName: String = ""
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         supportActionBar?.hide()
         setContentView(R.layout.activity_voice_settings)
 
-        tts = TextToSpeech(this, this)
-        seekBarSpeed = findViewById(R.id.seekBarSpeed)
-        seekBarPitch = findViewById(R.id.seekBarPitch)
-        spinnerVoices = findViewById(R.id.spinnerVoices)
-
-        val btnTest = findViewById<Button>(R.id.btnTestVoice)
-        val btnSave = findViewById<Button>(R.id.btnSaveSettings)
-        val btnDownloadVoices = findViewById<Button>(R.id.btn_download_voices)
-
         val prefs = getSharedPreferences("VoiceNotifyPrefs", Context.MODE_PRIVATE)
-        seekBarSpeed.progress = prefs.getInt("speed_progress", 50)
-        seekBarPitch.progress = prefs.getInt("pitch_progress", 50)
+        val seekBarSpeed = findViewById<SeekBar>(R.id.seekBarSpeed)
+        val seekBarPitch = findViewById<SeekBar>(R.id.seekBarPitch)
+        val btnManagePhonetics = findViewById<Button>(R.id.btnManagePhonetics)
+        val btnTestVoice = findViewById<Button>(R.id.btnTestVoice)
+        val btnDownloadVoices = findViewById<Button>(R.id.btn_download_voices)
+        val btnSaveSettings = findViewById<Button>(R.id.btnSaveSettings)
+
+        val savedSpeed = prefs.getFloat("tts_speed", 1.0f).coerceIn(0.5f, 1.5f)
+        val savedPitch = prefs.getFloat("tts_pitch", 1.0f).coerceIn(0.80f, 1.20f)
+        selectedVoiceName = prefs.getString("selected_voice_name", "").orEmpty()
+
+        seekBarSpeed.progress = ((savedSpeed - 0.5f) * 100f).toInt().coerceIn(0, 100)
+        seekBarPitch.progress = (((savedPitch - 0.80f) / 0.40f) * 100f).toInt().coerceIn(0, 100)
+
+        btnManagePhonetics.setOnClickListener {
+            startActivity(Intent(this, PhoneticDictionaryActivity::class.java))
+        }
+
+        fun persistVoicePrefs() {
+            val speed = 0.5f + (seekBarSpeed.progress / 100f)
+            val pitch = 0.80f + (seekBarPitch.progress / 100f) * 0.40f
+            prefs.edit()
+                .putFloat("tts_speed", speed)
+                .putFloat("tts_pitch", pitch)
+                .putString("selected_voice_name", selectedVoiceName)
+                .apply()
+            (application as VoiceNotifyApp).applySavedVoice()
+        }
+
+        btnTestVoice.setOnClickListener {
+            persistVoicePrefs()
+            (application as VoiceNotifyApp).speakAppName("Теле2, Алена. Так будет звучать уведомление.")
+        }
 
         btnDownloadVoices.setOnClickListener {
             try {
-                startActivity(Intent("com.android.settings.TTS_SETTINGS"))
-                Toast.makeText(
-                    this,
-                    "Выберите «Синтезатор речи Google» (или RHVoice) и загрузите русские голоса",
-                    Toast.LENGTH_LONG
-                ).show()
+                startActivity(Intent(TextToSpeech.Engine.ACTION_INSTALL_TTS_DATA))
             } catch (_: Exception) {
-                Toast.makeText(this, "Зайдите вручную: Настройки → Спец. возможности → Синтез речи", Toast.LENGTH_LONG).show()
+                try {
+                    startActivity(Intent("com.android.settings.TTS_SETTINGS"))
+                } catch (_: Exception) {
+                    Toast.makeText(this, "Откройте настройки речи в меню телефона", Toast.LENGTH_SHORT).show()
+                }
             }
         }
 
-        btnTest.setOnClickListener {
-            if (!isTtsReady || tts == null) {
-                Toast.makeText(this, "TTS ещё не готов. Подождите...", Toast.LENGTH_SHORT).show()
-                return@setOnClickListener
-            }
-
-            val audioManager = getSystemService(Context.AUDIO_SERVICE) as AudioManager
-            val notifVolume = audioManager.getStreamVolume(AudioManager.STREAM_NOTIFICATION)
-            if (audioManager.ringerMode != AudioManager.RINGER_MODE_NORMAL || notifVolume == 0) {
-                Toast.makeText(
-                    this,
-                    "Включён беззвучный режим или громкость уведомлений на нуле",
-                    Toast.LENGTH_LONG
-                ).show()
-                return@setOnClickListener
-            }
-
-            val selectedVoice = availableVoices.getOrNull(spinnerVoices.selectedItemPosition)
-            if (selectedVoice != null) {
-                tts?.voice = selectedVoice
-            }
-
-            tts?.setSpeechRate(0.70f + (seekBarSpeed.progress / 100f) * 0.70f)
-            tts?.setPitch(0.80f + (seekBarPitch.progress / 100f) * 0.40f)
-
-            val testPhrase = SpeechTextNormalizer.format("Телеграм, Артём")
-            val params = Bundle().apply {
-                putInt(TextToSpeech.Engine.KEY_PARAM_STREAM, AudioManager.STREAM_NOTIFICATION)
-            }
-            val result = tts?.speak(testPhrase, TextToSpeech.QUEUE_FLUSH, params, "test")
-            if (result == TextToSpeech.ERROR) {
-                Toast.makeText(this, "Не удалось воспроизвести. Проверьте установленный TTS.", Toast.LENGTH_LONG).show()
-            }
-        }
-
-        btnSave.setOnClickListener {
-            val selectedVoice = availableVoices.getOrNull(spinnerVoices.selectedItemPosition)
-            prefs.edit()
-                .putInt("speed_progress", seekBarSpeed.progress)
-                .putInt("pitch_progress", seekBarPitch.progress)
-                .putString("selected_voice_name", selectedVoice?.name)
-                .apply()
+        btnSaveSettings.setOnClickListener {
+            persistVoicePrefs()
             Toast.makeText(this, "Настройки голоса сохранены", Toast.LENGTH_SHORT).show()
             finish()
         }
+
+        probeTts = TextToSpeech(this, this)
+    }
+
+    override fun onResume() {
+        super.onResume()
+        val count = PhoneticDictionary.getUserRules(this).size
+        val builtinText = if (PhoneticDictionary.isBuiltinEnabled(this)) {
+            "встроенный вкл"
+        } else {
+            "встроенный выкл"
+        }
+        findViewById<TextView>(R.id.tvPhoneticSummary).text =
+            "Моих правил: $count · $builtinText"
     }
 
     override fun onInit(status: Int) {
-        if (status == TextToSpeech.SUCCESS) {
-            val result = tts?.setLanguage(Locale("ru", "RU"))
-            if (result == TextToSpeech.LANG_MISSING_DATA || result == TextToSpeech.LANG_NOT_SUPPORTED) {
-                Toast.makeText(this, "Русский язык не поддерживается. Нажмите «Скачать голоса»!", Toast.LENGTH_LONG).show()
-            } else {
-                isTtsReady = true
-                loadAvailableVoices()
-            }
-        } else {
-            Log.e("VoiceNotify", "Ошибка инициализации TTS")
-            Toast.makeText(this, "Ошибка инициализации TTS", Toast.LENGTH_LONG).show()
-        }
-    }
+        if (status != TextToSpeech.SUCCESS) return
+        probeTts?.language = Locale("ru", "RU")
 
-    private fun loadAvailableVoices() {
-        val voices = tts?.voices ?: return
-        val russianVoices = voices
-            .filter {
-                it.locale.language == "ru" &&
-                        it.features?.contains(TextToSpeech.Engine.KEY_FEATURE_NOT_INSTALLED) != true
-            }
-            .sortedWith(
-                compareByDescending<Voice> { it.quality }
-                    .thenByDescending { it.isNetworkConnectionRequired }
-                    .thenBy { it.name }
-            )
-
+        val spinner = findViewById<Spinner>(R.id.spinnerVoices)
+        val rawVoices = probeTts?.voices.orEmpty()
         availableVoices.clear()
-        availableVoices.addAll(russianVoices)
+        availableVoices.addAll(
+            rawVoices
+                .filter {
+                    it.locale.language.equals("ru", ignoreCase = true) &&
+                            !it.features.contains(TextToSpeech.Engine.KEY_FEATURE_NOT_INSTALLED)
+                }
+                .sortedWith(
+                    compareByDescending<Voice> { it.quality }
+                        .thenBy { it.isNetworkConnectionRequired }
+                        .thenBy { it.name }
+                )
+        )
 
-        if (russianVoices.isEmpty()) {
-            Toast.makeText(this, "Нет доступных русских голосов. Нажмите «Скачать голоса».", Toast.LENGTH_LONG).show()
+        val labels = mutableListOf("Автовыбор лучшего русского голоса")
+        availableVoices.forEachIndexed { idx, v ->
+            val qualityTag = if (v.quality >= Voice.QUALITY_HIGH) "HD" else "Стандарт"
+            val netTag = if (v.isNetworkConnectionRequired) "Сеть" else "Офлайн"
+            labels.add("Голос ${idx + 1} ($qualityTag, $netTag) · ${v.name}")
         }
 
-        val enginePkg = tts?.defaultEngine
-        val engineLabel = tts?.engines?.firstOrNull { it.name == enginePkg }?.label ?: "TTS"
-
-        val voiceLabels = russianVoices.mapIndexed { idx, voice ->
-            val qualityTag = when {
-                voice.quality >= Voice.QUALITY_VERY_HIGH -> "HD+"
-                voice.quality >= Voice.QUALITY_HIGH -> "HD"
-                else -> "Обычный"
-            }
-            val modeTag = if (voice.isNetworkConnectionRequired) "Сеть" else "Офлайн"
-            val shortCode = voice.name.removePrefix("ru-ru-x-").removePrefix("ru-RU-").take(14)
-            "Голос ${idx + 1} · $qualityTag ($modeTag) [$shortCode] · $engineLabel"
-        }
-
-        val adapter = ArrayAdapter(this, android.R.layout.simple_spinner_item, voiceLabels)
+        val adapter = ArrayAdapter(this, android.R.layout.simple_spinner_item, labels)
         adapter.setDropDownViewResource(android.R.layout.simple_spinner_dropdown_item)
-        spinnerVoices.adapter = adapter
+        spinner.adapter = adapter
 
-        val prefs = getSharedPreferences("VoiceNotifyPrefs", Context.MODE_PRIVATE)
-        val savedVoiceName = prefs.getString("selected_voice_name", null)
-        val savedIndex = russianVoices.indexOfFirst { it.name == savedVoiceName }
-        if (savedIndex >= 0) {
-            spinnerVoices.setSelection(savedIndex)
-        } else if (russianVoices.isNotEmpty()) {
-            spinnerVoices.setSelection(0)
+        val savedIdx = availableVoices.indexOfFirst { it.name == selectedVoiceName }
+        if (savedIdx >= 0) {
+            spinner.setSelection(savedIdx + 1)
+        }
+
+        spinner.onItemSelectedListener = object : AdapterView.OnItemSelectedListener {
+            override fun onItemSelected(parent: AdapterView<*>?, view: View?, position: Int, id: Long) {
+                selectedVoiceName = if (position == 0) "" else availableVoices[position - 1].name
+            }
+            override fun onNothingSelected(parent: AdapterView<*>?) {}
         }
     }
 
     override fun onDestroy() {
-        tts?.stop()
-        tts?.shutdown()
         super.onDestroy()
+        probeTts?.shutdown()
     }
 }
