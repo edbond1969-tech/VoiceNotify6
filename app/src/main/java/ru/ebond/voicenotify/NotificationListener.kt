@@ -79,11 +79,6 @@ class NotificationListener : NotificationListenerService() {
         sbn: StatusBarNotification,
         appName: String
     ): String {
-        if (!prefs.getBoolean("speak_contacts_enabled", false)) {
-            Log.d("VoiceNotify", "Контакты выключены (speak_contacts_enabled=false)")
-            return appName
-        }
-
         val extras = sbn.notification.extras ?: return appName
         val rawSender = extractSenderName(extras)
         if (rawSender.isEmpty()) return appName
@@ -98,6 +93,18 @@ class NotificationListener : NotificationListenerService() {
             return appName
         }
 
+        // Всегда запоминаем имя отправителя, чтобы оно появилось вверху списка в «Контактах»
+        val recent = prefs.getStringSet("recent_senders", emptySet())?.toMutableSet() ?: mutableSetOf()
+        if (recent.add(cleanSender)) {
+            val trimmed = if (recent.size > 25) recent.toList().takeLast(25).toSet() else recent
+            prefs.edit().putStringSet("recent_senders", trimmed).apply()
+        }
+
+        if (!prefs.getBoolean("speak_contacts_enabled", false)) {
+            Log.d("VoiceNotify", "Контакты выключены (speak_contacts_enabled=false)")
+            return appName
+        }
+
         val key = cleanSender.lowercase()
         val enabledContacts = prefs.getStringSet("enabled_contacts", emptySet()) ?: emptySet()
         val mode = prefs.getString("contacts_mode", "selected_only") ?: "selected_only"
@@ -107,7 +114,7 @@ class NotificationListener : NotificationListenerService() {
         val customText = (prefs.getString("custom_contact_$customKey", null)
             ?: prefs.getString("custom_contact_$key", null))?.trim()
 
-        Log.d("VoiceNotify", "Отправитель='$cleanSender', mode='$mode', matched='$matchedKey'")
+        Log.d("VoiceNotify", "Отправитель='$cleanSender', mode='$mode', saved=$enabledContacts, matched='$matchedKey'")
 
         return when {
             mode == "all" || matchedKey != null -> {
@@ -150,11 +157,9 @@ class NotificationListener : NotificationListenerService() {
         val senderWords = normalizeWords(sender)
         if (senderWords.isEmpty()) return null
 
-        // 1. Совпадение всех слов (Иванов Иван == Иван Иванов)
         val sameWords = enabledContacts.firstOrNull { normalizeWords(it) == senderWords }
         if (sameWords != null) return sameWords
 
-        // 2. Вхождение слов (в контактах "Жена", а мессенджер прислал "Жена Теле2" или наоборот)
         return enabledContacts.firstOrNull { saved ->
             val savedWords = normalizeWords(saved)
             savedWords.any { it.length >= 2 } &&

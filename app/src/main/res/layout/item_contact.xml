@@ -16,21 +16,21 @@
         android:gravity="center_vertical"
         android:minHeight="68dp"
         android:orientation="horizontal"
-        android:paddingHorizontal="14dp"
+        android:paddingHorizontal="12dp"
         android:paddingVertical="10dp">
 
         <LinearLayout
             android:layout_width="0dp"
             android:layout_height="wrap_content"
             android:layout_weight="1"
-            android:orientation="vertical">
+            android:orientation="vertical"
+            android:paddingEnd="6dp">
 
             <TextView
                 android:id="@+id/tvContactName"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:ellipsize="end"
-                android:maxLines="1"
+                android:lineSpacingExtra="2dp"
                 android:textColor="@color/vn_text_primary"
                 android:textSize="15sp"
                 android:textStyle="bold" />
@@ -40,15 +40,14 @@
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:layout_marginTop="2dp"
-                android:ellipsize="end"
-                android:maxLines="1"
+                android:lineSpacingExtra="1dp"
                 android:textColor="@color/vn_accent"
                 android:textSize="12sp" />
         </LinearLayout>
 
         <ImageButton
             android:id="@+id/btnPlayContact"
-            android:layout_width="40dp"
+            android:layout_width="36dp"
             android:layout_height="40dp"
             android:background="?attr/selectableItemBackgroundBorderless"
             android:contentDescription="Прослушать контакт"
@@ -57,7 +56,7 @@
 
         <ImageButton
             android:id="@+id/btnEditContact"
-            android:layout_width="40dp"
+            android:layout_width="36dp"
             android:layout_height="40dp"
             android:background="?attr/selectableItemBackgroundBorderless"
             android:contentDescription="Редактировать текст"
@@ -68,6 +67,7 @@
             android:id="@+id/cbContactSelected"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
+            android:minWidth="0dp"
             app:buttonTint="@color/vn_accent" />
     </LinearLayout>
 </com.google.android.material.card.MaterialCardView>

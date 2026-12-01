@@ -33,12 +33,11 @@ class ContactsActivity : AppCompatActivity() {
 
     private val requestPermissionLauncher =
         registerForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
-            if (granted) {
-                loadDeviceContacts()
-            } else {
+            loadDeviceContacts(includeAddressBook = granted)
+            if (!granted) {
                 Toast.makeText(
                     this,
-                    "Разрешите доступ к контактам, чтобы выбрать имена",
+                    "Разрешите доступ к контактам, чтобы загрузить адресную книгу",
                     Toast.LENGTH_LONG
                 ).show()
             }
@@ -78,7 +77,14 @@ class ContactsActivity : AppCompatActivity() {
             onCheckedChange = { item, isChecked ->
                 val set = prefs.getStringSet("enabled_contacts", emptySet())?.toMutableSet()
                     ?: mutableSetOf()
-                if (isChecked) set.add(item.key) else set.remove(item.key)
+                if (isChecked) {
+                    set.add(item.key)
+                    if (!switchSpeak.isChecked) {
+                        switchSpeak.isChecked = true
+                    }
+                } else {
+                    set.remove(item.key)
+                }
                 prefs.edit().putStringSet("enabled_contacts", set).apply()
             },
             onPlayClick = { _, spokenText ->
@@ -107,13 +113,15 @@ class ContactsActivity : AppCompatActivity() {
             finish()
         }
 
-        if (ContextCompat.checkSelfPermission(
-                this,
-                Manifest.permission.READ_CONTACTS
-            ) == PackageManager.PERMISSION_GRANTED
-        ) {
-            loadDeviceContacts()
+        val hasContactsPerm = ContextCompat.checkSelfPermission(
+            this,
+            Manifest.permission.READ_CONTACTS
+        ) == PackageManager.PERMISSION_GRANTED
+
+        if (hasContactsPerm) {
+            loadDeviceContacts(includeAddressBook = true)
         } else {
+            loadDeviceContacts(includeAddressBook = false)
             requestPermissionLauncher.launch(Manifest.permission.READ_CONTACTS)
         }
     }
@@ -132,27 +140,41 @@ class ContactsActivity : AppCompatActivity() {
         adapter.updateList(filtered)
     }
 
-    private fun loadDeviceContacts() {
+    private fun loadDeviceContacts(includeAddressBook: Boolean) {
         contactList.clear()
         val saved = prefs.getStringSet("enabled_contacts", emptySet()) ?: emptySet()
+        val recentSenders = prefs.getStringSet("recent_senders", emptySet()) ?: emptySet()
+        val recentKeys = recentSenders.map { it.trim().lowercase() }.toSet()
         val seenKeys = HashSet<String>()
 
-        contentResolver.query(
-            ContactsContract.Contacts.CONTENT_URI,
-            arrayOf(ContactsContract.Contacts.DISPLAY_NAME_PRIMARY),
-            null,
-            null,
-            ContactsContract.Contacts.DISPLAY_NAME_PRIMARY + " ASC"
-        )?.use { cursor ->
-            val idx = cursor.getColumnIndex(ContactsContract.Contacts.DISPLAY_NAME_PRIMARY)
-            while (cursor.moveToNext()) {
-                val name = if (idx >= 0) cursor.getString(idx)?.trim() else null
-                // Пропускаем номера без имени (+7928...) и email-адреса
-                if (!name.isNullOrEmpty() && name.any { it.isLetter() } && !name.contains("@")) {
-                    val key = name.lowercase()
-                    if (seenKeys.add(key)) {
-                        val isChecked = saved.any { it.equals(key, ignoreCase = true) }
-                        contactList.add(ContactItem(key, name, isChecked))
+        // 1. Сначала показываем отправителей, от которых уже приходили уведомления
+        for (sender in recentSenders) {
+            val clean = sender.trim()
+            val key = clean.lowercase()
+            if (clean.isNotEmpty() && seenKeys.add(key)) {
+                val isChecked = saved.any { it.equals(key, ignoreCase = true) }
+                contactList.add(ContactItem(key, clean, isChecked))
+            }
+        }
+
+        // 2. Затем загружаем контакты из телефонной книги
+        if (includeAddressBook) {
+            contentResolver.query(
+                ContactsContract.Contacts.CONTENT_URI,
+                arrayOf(ContactsContract.Contacts.DISPLAY_NAME_PRIMARY),
+                null,
+                null,
+                ContactsContract.Contacts.DISPLAY_NAME_PRIMARY + " ASC"
+            )?.use { cursor ->
+                val idx = cursor.getColumnIndex(ContactsContract.Contacts.DISPLAY_NAME_PRIMARY)
+                while (cursor.moveToNext()) {
+                    val name = if (idx >= 0) cursor.getString(idx)?.trim() else null
+                    if (!name.isNullOrEmpty() && name.any { it.isLetter() } && !name.contains("@")) {
+                        val key = name.lowercase()
+                        if (seenKeys.add(key)) {
+                            val isChecked = saved.any { it.equals(key, ignoreCase = true) }
+                            contactList.add(ContactItem(key, name, isChecked))
+                        }
                     }
                 }
             }
@@ -160,10 +182,10 @@ class ContactsActivity : AppCompatActivity() {
 
         val collator = Collator.getInstance(Locale("ru", "RU"))
         contactList.sortWith { a, b ->
-            if (a.isChecked != b.isChecked) {
-                if (a.isChecked) -1 else 1
-            } else {
-                collator.compare(a.displayName, b.displayName)
+            when {
+                a.isChecked != b.isChecked -> if (a.isChecked) -1 else 1
+                (a.key in recentKeys) != (b.key in recentKeys) -> if (a.key in recentKeys) -1 else 1
+                else -> collator.compare(a.displayName, b.displayName)
             }
         }
 
