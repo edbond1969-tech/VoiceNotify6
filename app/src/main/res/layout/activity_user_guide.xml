@@ -190,47 +190,7 @@
                 <TextView
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
-                    android:text="06. Фонетический словарь (ударения и сложные слова)"
-                    android:textColor="@color/vn_text_primary"
-                    android:textSize="15sp"
-                    android:textStyle="bold" />
-
-                TextView
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:text="06. Фонетический словарь и настройка ударений"
-                android:textColor="@color/vn_text_primary"
-                android:textSize="15sp"
-                android:textStyle="bold" />
-
-                <TextView
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:layout_marginTop="4dp"
-                    android:text="В синтезаторе речи Android нет надёжного значка ударения, поэтому ударения настраиваются подбором написания «на слух» в Фонетическом словаре или в поле «Как произносить» у контакта / приложения:\n• Заменяйте «е» на «ё»: Алена → Алёна, Артем → Артём, Пятерочка → Пятёрочка\n• Пишите, как слышится: Озон → Азон, Ростов → Растоф (безударная «а» меняет ритм слова)\n• Пробел, удвоение гласной или запятая: Теле2 → Теле два; Иванов → Иваноов (или Иваноф); Иван, Петроф\n• Не используйте «+» (Google TTS читает как «плюс») и знак ударения «́» (игнорируется)\n• Проверяйте сразу кнопкой ▶ в словаре; при необходимости попробуйте другой системный голос."
-                    android:textColor="@color/vn_text_secondary"
-                    android:textSize="13sp" />
-
-                <com.google.android.material.button.MaterialButton
-                    android:id="@+id/btn_guide_open_phonetics"
-                    style="@style/Widget.Material3.Button.TextButton"
-                    android:layout_width="wrap_content"
-                    android:layout_height="wrap_content"
-                    android:paddingHorizontal="0dp"
-                    android:text="Открыть фонетический словарь →"
-                    android:textAllCaps="false"
-                    android:textColor="@color/vn_accent" />
-
-                <View
-                    android:layout_width="match_parent"
-                    android:layout_height="1dp"
-                    android:layout_marginVertical="10dp"
-                    android:background="@color/vn_border_hairline" />
-
-                <TextView
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:text="07. Пробный период 3 дня и полная версия"
+                    android:text="06. Пробный период 3 дня и полная версия"
                     android:textColor="@color/vn_text_primary"
                     android:textSize="15sp"
                     android:textStyle="bold" />

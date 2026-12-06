@@ -163,7 +163,7 @@
                         android:contentDescription="Включить или отключить озвучку" />
                 </LinearLayout>
 
-                <!-- Battery & background work row (always visible on Home screen with explanation) -->
+                <!-- Battery & background work row -->
                 <LinearLayout
                     android:id="@+id/rowBatteryOptimization"
                     android:layout_width="match_parent"
@@ -499,7 +499,7 @@
                 </LinearLayout>
             </com.google.android.material.card.MaterialCardView>
 
-            <!-- Голос и словарь -->
+            <!-- Настройки голоса -->
             <com.google.android.material.card.MaterialCardView
                 android:id="@+id/btn_voice_settings"
                 android:layout_width="0dp"
@@ -543,7 +543,7 @@
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"
                         android:layout_marginTop="12dp"
-                        android:text="Голос и словарь"
+                        android:text="Настройки голоса"
                         android:textColor="@color/vn_text_primary"
                         android:textSize="15sp"
                         android:textStyle="bold" />
@@ -552,7 +552,7 @@
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"
                         android:layout_marginTop="2dp"
-                        android:text="Скорость, тембр и ударения"
+                        android:text="Скорость, тембр и выбор голоса"
                         android:textColor="@color/vn_text_secondary"
                         android:textSize="11sp" />
                 </LinearLayout>

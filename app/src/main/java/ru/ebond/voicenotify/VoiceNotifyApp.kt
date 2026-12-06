@@ -96,8 +96,11 @@ class VoiceNotifyApp : Application(), TextToSpeech.OnInitListener {
             return
         }
 
-        val normalized = PhoneticDictionary.apply(this, appName)
-        if (normalized.isEmpty()) return
+        val textToSpeak = appName
+            .replace(Regex("[_/]+"), " ")
+            .replace(Regex("\\s+"), " ")
+            .trim()
+        if (textToSpeak.isEmpty()) return
 
         val task = Runnable {
             val engine = tts
@@ -121,7 +124,7 @@ class VoiceNotifyApp : Application(), TextToSpeech.OnInitListener {
             }
             val utteranceId = UUID.randomUUID().toString()
             val queueMode = if (delayMs == 0L) TextToSpeech.QUEUE_FLUSH else TextToSpeech.QUEUE_ADD
-            engine.speak(normalized, queueMode, params, utteranceId)
+            engine.speak(textToSpeak, queueMode, params, utteranceId)
         }
 
         if (delayMs > 0L) {

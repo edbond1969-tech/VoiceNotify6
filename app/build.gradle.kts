@@ -40,9 +40,12 @@ dependencies {
     implementation(libs.androidx.appcompat)
     implementation(libs.material)
     implementation(libs.androidx.lifecycle.runtime.ktx)
-
     testImplementation(libs.junit)
     androidTestImplementation(libs.androidx.junit)
     androidTestImplementation(libs.androidx.espresso.core)
     implementation("androidx.recyclerview:recyclerview:1.3.2")
+
+    // RuStore Pay SDK
+    implementation(platform("ru.rustore.sdk:bom:2026.10.01"))
+    implementation("ru.rustore.sdk:pay")
 }

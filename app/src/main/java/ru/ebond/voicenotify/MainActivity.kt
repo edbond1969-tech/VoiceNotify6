@@ -16,6 +16,8 @@ import androidx.appcompat.app.AppCompatActivity
 import androidx.core.content.ContextCompat
 import com.google.android.material.button.MaterialButton
 import com.google.android.material.materialswitch.MaterialSwitch
+import ru.rustore.sdk.pay.IntentInteractor
+import ru.rustore.sdk.pay.RuStorePayClient
 
 class MainActivity : AppCompatActivity() {
 
@@ -34,16 +36,21 @@ class MainActivity : AppCompatActivity() {
     private lateinit var tvSubscriptionDetails: TextView
     private lateinit var btnBuyPro: MaterialButton
 
+    private val intentInteractor: IntentInteractor by lazy {
+        RuStorePayClient.instance.getIntentInteractor()
+    }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         supportActionBar?.hide()
         setContentView(R.layout.activity_main)
 
         TrialManager.initTrial(this)
-        val prefs = getSharedPreferences("VoiceNotifyPrefs", Context.MODE_PRIVATE)
-        if (!prefs.contains("first_launch_time")) {
-            prefs.edit().putLong("first_launch_time", System.currentTimeMillis()).apply()
+        if (savedInstanceState == null) {
+            intentInteractor.proceedIntent(intent)
         }
+
+        val prefs = getSharedPreferences("VoiceNotifyPrefs", Context.MODE_PRIVATE)
 
         tvServiceStatusTitle = findViewById(R.id.tvServiceStatusTitle)
         tvProBadge = findViewById(R.id.tvProBadge)
@@ -66,7 +73,7 @@ class MainActivity : AppCompatActivity() {
         }
 
         findViewById<View>(R.id.btn_test_home).setOnClickListener {
-            if (!isTrialOrProActive()) {
+            if (!TrialManager.isAccessAllowed(this)) {
                 Toast.makeText(
                     this,
                     "Пробный период завершён. Оформите Pro для озвучки.",
@@ -77,15 +84,15 @@ class MainActivity : AppCompatActivity() {
             (application as VoiceNotifyApp).speakAppName("Телеграм. Так звучит входящее уведомление")
         }
 
-        // Быстрая кнопка дезактивации / паузы
-        val masterEnabled = prefs.getBoolean("voice_master_enabled", true)
+        // Быстрая кнопка дезактивации / паузы (ключ совпадает с NotificationListener.kt)
+        val masterEnabled = prefs.getBoolean("master_voice_enabled", true)
         switchMasterVoice.isChecked = masterEnabled
         if (masterEnabled && isNotificationServiceEnabled()) {
             startKeepAliveServiceSafe()
         }
 
         switchMasterVoice.setOnCheckedChangeListener { _, isChecked ->
-            prefs.edit().putBoolean("voice_master_enabled", isChecked).apply()
+            prefs.edit().putBoolean("master_voice_enabled", isChecked).apply()
             if (isChecked) {
                 if (isNotificationServiceEnabled()) {
                     startKeepAliveServiceSafe()
@@ -102,12 +109,12 @@ class MainActivity : AppCompatActivity() {
             startActivity(Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS))
         }
 
-        // Работа с батареей (оставлена только на главном экране)
+        // Работа с батареей (только на главном экране)
         btnBatteryOptimization.setOnClickListener {
             handleBatteryOptimizationClick()
         }
 
-        // Оформление Pro
+        // Оформление Pro через RuStore Pay SDK
         btnBuyPro.setOnClickListener {
             launchRuStorePurchase()
         }
@@ -132,6 +139,17 @@ class MainActivity : AppCompatActivity() {
         findViewById<View>(R.id.btn_audio_quiet).setOnClickListener {
             startActivity(Intent(this, AudioQuietActivity::class.java))
         }
+
+        // Восстановление покупки Pro при запуске (например, после переустановки)
+        RuStoreBillingHelper.syncPurchases(this) {
+            checkSubscriptionStatus()
+        }
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        setIntent(intent)
+        intentInteractor.proceedIntent(intent)
     }
 
     override fun onResume() {
@@ -143,7 +161,7 @@ class MainActivity : AppCompatActivity() {
 
     private fun updateServiceStatus() {
         val prefs = getSharedPreferences("VoiceNotifyPrefs", Context.MODE_PRIVATE)
-        val masterEnabled = prefs.getBoolean("voice_master_enabled", true)
+        val masterEnabled = prefs.getBoolean("master_voice_enabled", true)
         val accessGranted = isNotificationServiceEnabled()
 
         when {
@@ -153,12 +171,14 @@ class MainActivity : AppCompatActivity() {
                 tvServiceStatusSubtitle.text = "Все уведомления сейчас игнорируются"
                 btnFixServiceStatus.visibility = View.GONE
             }
+
             !accessGranted -> {
                 tvServiceStatusTitle.text = "Нет доступа к уведомлениям"
                 tvServiceStatusTitle.setTextColor(ContextCompat.getColor(this, R.color.vn_warning))
                 tvServiceStatusSubtitle.text = "Выдайте разрешение, чтобы приложение слышало уведомления"
                 btnFixServiceStatus.visibility = View.VISIBLE
             }
+
             else -> {
                 tvServiceStatusTitle.text = "Озвучка активна"
                 tvServiceStatusTitle.setTextColor(ContextCompat.getColor(this, R.color.vn_success))
@@ -177,7 +197,6 @@ class MainActivity : AppCompatActivity() {
             tvBatteryTitle.text = "Работа в фоновом режиме включена"
             tvBatteryTitle.setTextColor(ContextCompat.getColor(this, R.color.vn_success))
             tvBatterySubtitle.text = "Без ограничений батареи — озвучка не усыпляется в фоне"
-
             btnBatteryOptimization.text = "Проверить"
             btnBatteryOptimization.setTextColor(ContextCompat.getColor(this, R.color.vn_text_secondary))
             btnBatteryOptimization.iconTint =
@@ -188,7 +207,6 @@ class MainActivity : AppCompatActivity() {
             tvBatteryTitle.text = "Оптимизация батареи"
             tvBatteryTitle.setTextColor(ContextCompat.getColor(this, R.color.vn_warning))
             tvBatterySubtitle.text = "Нужно включить для стабильной работы в фоновом режиме"
-
             btnBatteryOptimization.text = "Включить"
             btnBatteryOptimization.setTextColor(ContextCompat.getColor(this, R.color.vn_warning))
             btnBatteryOptimization.iconTint =
@@ -236,10 +254,7 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun checkSubscriptionStatus() {
-        val prefs = getSharedPreferences("VoiceNotifyPrefs", Context.MODE_PRIVATE)
-        val isPro = prefs.getBoolean("is_pro", false) || TrialManager.isPro(this)
-
-        if (isPro) {
+        if (TrialManager.isPro(this)) {
             tvProBadge.visibility = View.VISIBLE
             cardSubscription.visibility = View.GONE
             return
@@ -248,11 +263,8 @@ class MainActivity : AppCompatActivity() {
         tvProBadge.visibility = View.GONE
         cardSubscription.visibility = View.VISIBLE
 
-        val firstLaunch = prefs.getLong("first_launch_time", System.currentTimeMillis())
-        val daysPassed = (System.currentTimeMillis() - firstLaunch) / (1000L * 60L * 60L * 24L)
-        val daysLeft = (3L - daysPassed).coerceAtLeast(0L)
-
-        if (daysLeft > 0L) {
+        val daysLeft = TrialManager.getDaysLeft(this)
+        if (daysLeft > 0) {
             tvSubscriptionStatus.text = "Пробный период: $daysLeft дн."
             tvSubscriptionStatus.setTextColor(ContextCompat.getColor(this, R.color.vn_text_primary))
             tvSubscriptionDetails.text = "Настройки доступны всегда"
@@ -261,14 +273,6 @@ class MainActivity : AppCompatActivity() {
             tvSubscriptionStatus.setTextColor(ContextCompat.getColor(this, R.color.vn_warning))
             tvSubscriptionDetails.text = "Настройки открыты · для озвучки нужен Pro"
         }
-    }
-
-    private fun isTrialOrProActive(): Boolean {
-        val prefs = getSharedPreferences("VoiceNotifyPrefs", Context.MODE_PRIVATE)
-        if (prefs.getBoolean("is_pro", false) || TrialManager.isPro(this)) return true
-        val firstLaunch = prefs.getLong("first_launch_time", System.currentTimeMillis())
-        val daysPassed = (System.currentTimeMillis() - firstLaunch) / (1000L * 60L * 60L * 24L)
-        return daysPassed < 3L
     }
 
     private fun isNotificationServiceEnabled(): Boolean {
@@ -286,7 +290,22 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun launchRuStorePurchase() {
-        // TODO: Подставьте сюда ваш вызов оплаты RuStore Pay из предыдущего MainActivity.kt
-        Toast.makeText(this, "Открытие оплаты Pro в RuStore...", Toast.LENGTH_SHORT).show()
+        btnBuyPro.isEnabled = false
+        RuStoreBillingHelper.startProPurchase(
+            context = this,
+            onSuccess = {
+                btnBuyPro.isEnabled = true
+                Toast.makeText(this, "Спасибо! Pro версия активирована", Toast.LENGTH_LONG).show()
+                checkSubscriptionStatus()
+            },
+            onCancelled = {
+                btnBuyPro.isEnabled = true
+                Toast.makeText(this, "Оплата отменена", Toast.LENGTH_SHORT).show()
+            },
+            onError = { message ->
+                btnBuyPro.isEnabled = true
+                Toast.makeText(this, message, Toast.LENGTH_LONG).show()
+            }
+        )
     }
 }
