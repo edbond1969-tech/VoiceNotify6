@@ -1,16 +1,20 @@
 package ru.ebond.voicenotify
 
+import android.Manifest
 import android.annotation.SuppressLint
 import android.content.Context
 import android.content.Intent
+import android.content.pm.PackageManager
 import android.content.res.ColorStateList
 import android.net.Uri
+import android.os.Build
 import android.os.Bundle
 import android.os.PowerManager
 import android.provider.Settings
 import android.view.View
 import android.widget.TextView
 import android.widget.Toast
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.appcompat.app.AlertDialog
 import androidx.appcompat.app.AppCompatActivity
 import androidx.core.content.ContextCompat
@@ -40,6 +44,15 @@ class MainActivity : AppCompatActivity() {
         RuStorePayClient.instance.getIntentInteractor()
     }
 
+    private val requestPostNotificationsLauncher =
+        registerForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
+            if (granted && VoiceNotifyState.isMasterEnabled(this) &&
+                VoiceNotifyState.isNotificationAccessGranted(this)
+            ) {
+                VoiceNotifyState.startKeepAliveSafe(this)
+            }
+        }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         supportActionBar?.hide()
@@ -49,8 +62,6 @@ class MainActivity : AppCompatActivity() {
         if (savedInstanceState == null) {
             intentInteractor.proceedIntent(intent)
         }
-
-        val prefs = getSharedPreferences("VoiceNotifyPrefs", Context.MODE_PRIVATE)
 
         tvServiceStatusTitle = findViewById(R.id.tvServiceStatusTitle)
         tvProBadge = findViewById(R.id.tvProBadge)
@@ -66,6 +77,9 @@ class MainActivity : AppCompatActivity() {
         tvSubscriptionStatus = findViewById(R.id.tvSubscriptionStatus)
         tvSubscriptionDetails = findViewById(R.id.tvSubscriptionDetails)
         btnBuyPro = findViewById(R.id.btn_buy_pro)
+
+        // Запрос разрешения на показ сервисного уведомления (Android 13+)
+        requestNotificationPermissionIfNeeded()
 
         // Шапка: Инструкция и быстрый Тест
         findViewById<View>(R.id.btn_user_guide).setOnClickListener {
@@ -84,24 +98,21 @@ class MainActivity : AppCompatActivity() {
             (application as VoiceNotifyApp).speakAppName("Телеграм. Так звучит входящее уведомление")
         }
 
-        // Быстрая кнопка дезактивации / паузы (ключ совпадает с NotificationListener.kt)
-        val masterEnabled = prefs.getBoolean("master_voice_enabled", true)
+        // Быстрая кнопка паузы (синхронизирована с плиткой и виджетом)
+        val masterEnabled = VoiceNotifyState.isMasterEnabled(this)
         switchMasterVoice.isChecked = masterEnabled
-        if (masterEnabled && isNotificationServiceEnabled()) {
-            startKeepAliveServiceSafe()
+        if (masterEnabled && VoiceNotifyState.isNotificationAccessGranted(this)) {
+            VoiceNotifyState.startKeepAliveSafe(this)
         }
 
-        switchMasterVoice.setOnCheckedChangeListener { _, isChecked ->
-            prefs.edit().putBoolean("master_voice_enabled", isChecked).apply()
-            if (isChecked) {
-                if (isNotificationServiceEnabled()) {
-                    startKeepAliveServiceSafe()
-                }
-                Toast.makeText(this, "Озвучка уведомлений включена", Toast.LENGTH_SHORT).show()
-            } else {
-                stopService(Intent(this, KeepAliveService::class.java))
-                Toast.makeText(this, "Озвучка поставлена на паузу", Toast.LENGTH_SHORT).show()
-            }
+        switchMasterVoice.setOnCheckedChangeListener { buttonView, isChecked ->
+            if (!buttonView.isPressed) return@setOnCheckedChangeListener
+            VoiceNotifyState.setMasterEnabled(this, isChecked)
+            Toast.makeText(
+                this,
+                if (isChecked) "Озвучка уведомлений включена" else "Озвучка поставлена на паузу",
+                Toast.LENGTH_SHORT
+            ).show()
             updateServiceStatus()
         }
 
@@ -109,17 +120,14 @@ class MainActivity : AppCompatActivity() {
             startActivity(Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS))
         }
 
-        // Работа с батареей (только на главном экране)
         btnBatteryOptimization.setOnClickListener {
             handleBatteryOptimizationClick()
         }
 
-        // Оформление Pro через RuStore Pay SDK
         btnBuyPro.setOnClickListener {
             launchRuStorePurchase()
         }
 
-        // Сетка 2x2 + нижняя строка
         findViewById<View>(R.id.btn_app_list).setOnClickListener {
             startActivity(Intent(this, AppListActivity::class.java))
         }
@@ -140,7 +148,7 @@ class MainActivity : AppCompatActivity() {
             startActivity(Intent(this, AudioQuietActivity::class.java))
         }
 
-        // Восстановление покупки Pro при запуске (например, после переустановки)
+        // Восстановление покупки Pro при запуске
         RuStoreBillingHelper.syncPurchases(this) {
             checkSubscriptionStatus()
         }
@@ -154,15 +162,29 @@ class MainActivity : AppCompatActivity() {
 
     override fun onResume() {
         super.onResume()
+        switchMasterVoice.isChecked = VoiceNotifyState.isMasterEnabled(this)
         updateServiceStatus()
         updateBatteryStatus()
         checkSubscriptionStatus()
+        VoiceNotifyState.syncTileAndWidget(this)
+    }
+
+    private fun requestNotificationPermissionIfNeeded() {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+            val granted = ContextCompat.checkSelfPermission(
+                this,
+                Manifest.permission.POST_NOTIFICATIONS
+            ) == PackageManager.PERMISSION_GRANTED
+            if (!granted) {
+                requestPostNotificationsLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
+            }
+        }
     }
 
     private fun updateServiceStatus() {
         val prefs = getSharedPreferences("VoiceNotifyPrefs", Context.MODE_PRIVATE)
-        val masterEnabled = prefs.getBoolean("master_voice_enabled", true)
-        val accessGranted = isNotificationServiceEnabled()
+        val masterEnabled = VoiceNotifyState.isMasterEnabled(this)
+        val accessGranted = VoiceNotifyState.isNotificationAccessGranted(this)
 
         when {
             !masterEnabled -> {
@@ -272,20 +294,6 @@ class MainActivity : AppCompatActivity() {
             tvSubscriptionStatus.text = "Пробный период завершён"
             tvSubscriptionStatus.setTextColor(ContextCompat.getColor(this, R.color.vn_warning))
             tvSubscriptionDetails.text = "Настройки открыты · для озвучки нужен Pro"
-        }
-    }
-
-    private fun isNotificationServiceEnabled(): Boolean {
-        val flat = Settings.Secure.getString(contentResolver, "enabled_notification_listeners")
-        return !flat.isNullOrEmpty() && flat.contains(packageName)
-    }
-
-    private fun startKeepAliveServiceSafe() {
-        try {
-            val intent = Intent(this, KeepAliveService::class.java)
-            ContextCompat.startForegroundService(this, intent)
-        } catch (_: Exception) {
-            // Игнорируем ограничения фона на некоторых прошивках при старте
         }
     }
 

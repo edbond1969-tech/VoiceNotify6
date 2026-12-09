@@ -3,9 +3,9 @@ package ru.ebond.voicenotify
 import android.content.Intent
 import android.net.Uri
 import android.os.Bundle
-import android.os.PowerManager
 import android.provider.Settings
-import android.view.View
+import android.widget.Button
+import android.widget.Toast
 import androidx.appcompat.app.AppCompatActivity
 
 class UserGuideActivity : AppCompatActivity() {
@@ -15,31 +15,42 @@ class UserGuideActivity : AppCompatActivity() {
         supportActionBar?.hide()
         setContentView(R.layout.activity_user_guide)
 
-        findViewById<View>(R.id.btn_guide_open_notif)?.setOnClickListener {
-            startActivity(Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS))
+        findViewById<Button>(R.id.btn_guide_open_notif).setOnClickListener {
+            try {
+                startActivity(Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS))
+            } catch (_: Exception) {
+                Toast.makeText(this, "Откройте Настройки → Доступ к уведомлениям", Toast.LENGTH_LONG).show()
+            }
         }
 
-        findViewById<View>(R.id.btn_guide_open_battery)?.setOnClickListener {
-            val pm = getSystemService(POWER_SERVICE) as PowerManager
-            val intent = if (!pm.isIgnoringBatteryOptimizations(packageName)) {
-                Intent(Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS).apply {
+        findViewById<Button>(R.id.btn_guide_open_battery).setOnClickListener {
+            try {
+                val intent = Intent(Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS).apply {
                     data = Uri.parse("package:$packageName")
                 }
-            } else {
-                Intent(Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS)
-            }
-            try {
                 startActivity(intent)
             } catch (_: Exception) {
-                startActivity(Intent(Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS))
+                try {
+                    startActivity(Intent(Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS))
+                } catch (_: Exception) {
+                    Toast.makeText(this, "Откройте Настройки → Батарея → Без ограничений", Toast.LENGTH_LONG).show()
+                }
             }
         }
 
-        findViewById<View>(R.id.btn_guide_open_voice)?.setOnClickListener {
+        findViewById<Button>(R.id.btn_guide_open_filters).setOnClickListener {
+            startActivity(Intent(this, MessageFiltersActivity::class.java))
+        }
+
+        findViewById<Button>(R.id.btn_guide_open_audio).setOnClickListener {
+            startActivity(Intent(this, AudioQuietActivity::class.java))
+        }
+
+        findViewById<Button>(R.id.btn_guide_open_voice).setOnClickListener {
             startActivity(Intent(this, VoiceSettingsActivity::class.java))
         }
 
-        findViewById<View>(R.id.btn_guide_back)?.setOnClickListener {
+        findViewById<Button>(R.id.btn_guide_back).setOnClickListener {
             finish()
         }
     }

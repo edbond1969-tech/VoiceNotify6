@@ -21,7 +21,9 @@ class AudioQuietActivity : AppCompatActivity() {
 
         val prefs = getSharedPreferences("VoiceNotifyPrefs", Context.MODE_PRIVATE)
         val rgAudioOutput = findViewById<RadioGroup>(R.id.rgAudioOutput)
+        val rgAudioStream = findViewById<RadioGroup>(R.id.rgAudioStream)
         val switchQuietHours = findViewById<MaterialSwitch>(R.id.switchQuietHours)
+        val switchSkipScreenOn = findViewById<MaterialSwitch>(R.id.switchSkipScreenOn)
         val btnQuietStart = findViewById<Button>(R.id.btnQuietStart)
         val btnQuietEnd = findViewById<Button>(R.id.btnQuietEnd)
         val btnSaveAudioQuiet = findViewById<Button>(R.id.btnSaveAudioQuiet)
@@ -32,11 +34,19 @@ class AudioQuietActivity : AppCompatActivity() {
             else -> rgAudioOutput.check(R.id.rbAudioAll)
         }
 
+        when (prefs.getString("tts_audio_stream", "notification")) {
+            "music" -> rgAudioStream.check(R.id.rbStreamMusic)
+            "alarm" -> rgAudioStream.check(R.id.rbStreamAlarm)
+            else -> rgAudioStream.check(R.id.rbStreamNotification)
+        }
+
         quietStartMin = prefs.getInt("quiet_start_min", 23 * 60)
         quietEndMin = prefs.getInt("quiet_end_min", 7 * 60)
         switchQuietHours.isChecked = prefs.getBoolean("quiet_enabled", false)
+        switchSkipScreenOn.isChecked = prefs.getBoolean("skip_when_screen_on", false)
 
         fun formatMinutes(total: Int): String = String.format("%02d:%02d", total / 60, total % 60)
+
         btnQuietStart.text = "С ${formatMinutes(quietStartMin)}"
         btnQuietEnd.text = "До ${formatMinutes(quietEndMin)}"
 
@@ -72,14 +82,22 @@ class AudioQuietActivity : AppCompatActivity() {
                 R.id.rbAudioBluetooth -> "bluetooth_only"
                 else -> "all"
             }
+            val audioStream = when (rgAudioStream.checkedRadioButtonId) {
+                R.id.rbStreamMusic -> "music"
+                R.id.rbStreamAlarm -> "alarm"
+                else -> "notification"
+            }
 
             prefs.edit()
                 .putString("audio_route_rule", audioRule)
+                .putString("tts_audio_stream", audioStream)
                 .putBoolean("quiet_enabled", switchQuietHours.isChecked)
+                .putBoolean("skip_when_screen_on", switchSkipScreenOn.isChecked)
                 .putInt("quiet_start_min", quietStartMin)
                 .putInt("quiet_end_min", quietEndMin)
                 .apply()
 
+            (application as VoiceNotifyApp).applySavedAudioAttributes()
             Toast.makeText(this, "Настройки сохранены", Toast.LENGTH_SHORT).show()
             finish()
         }

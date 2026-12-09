@@ -27,7 +27,7 @@
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:layout_marginTop="6dp"
-            android:text="Как настроить озвучку уведомлений за 1 минуту"
+            android:text="Быстрая настройка за 2 минуты + памятка для разных марок смартфонов"
             android:textColor="@color/vn_text_muted"
             android:textSize="13sp" />
 
@@ -50,7 +50,7 @@
                 <TextView
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
-                    android:text="01. Разрешите доступ к уведомлениям"
+                    android:text="Шаг 1. Доступ к уведомлениям"
                     android:textColor="@color/vn_text_primary"
                     android:textSize="15sp"
                     android:textStyle="bold" />
@@ -59,7 +59,7 @@
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
                     android:layout_marginTop="4dp"
-                    android:text="Включите тумблер напротив «Говорящие Уведомления». Программа читает только название приложения и (если включена опция контактов) имя отправителя из заголовка. Текст самих сообщений не читается, не сохраняется и никуда не передаётся.\n\nЕсли на Android 13–15 тумблер не включается («Ограниченные настройки»): откройте Настройки → Приложения → Говорящие Уведомления → ⋮ (в углу) → Разрешить ограниченные настройки."
+                    android:text="Откройте системный список и включите «Говорящие Уведомления». На Android 13–16 при сером переключателе («Ограниченные настройки»): Настройки телефона → Приложения → Говорящие Уведомления → ⋮ (в углу) → Разрешить ограниченные настройки."
                     android:textColor="@color/vn_text_secondary"
                     android:textSize="13sp" />
 
@@ -82,7 +82,7 @@
                 <TextView
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
-                    android:text="02. Наушники, тихие часы и батарея"
+                    android:text="Шаг 2. Работа в фоне (батарея)"
                     android:textColor="@color/vn_text_primary"
                     android:textSize="15sp"
                     android:textStyle="bold" />
@@ -91,7 +91,7 @@
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
                     android:layout_marginTop="4dp"
-                    android:text="В разделе «Наушники и тихие часы» выберите режим работы (всегда, только в наушниках или только Bluetooth) и ночное расписание. Обязательно снимите ограничения батареи, чтобы Android не останавливал озвучку в кармане."
+                    android:text="Выберите «Без ограничений» для батареи. Без этого Xiaomi, Huawei, OPPO, Vivo и TECNO усыпляют озвучку через 5–10 минут после выключения экрана."
                     android:textColor="@color/vn_text_secondary"
                     android:textSize="13sp" />
 
@@ -101,7 +101,7 @@
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
                     android:paddingHorizontal="0dp"
-                    android:text="Настроить оптимизацию батареи →"
+                    android:text="Снять ограничения батареи →"
                     android:textAllCaps="false"
                     android:textColor="@color/vn_accent" />
 
@@ -114,7 +114,7 @@
                 <TextView
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
-                    android:text="03. Выберите приложения и короткие названия"
+                    android:text="Шаг 3. Приложения, названия и контакты"
                     android:textColor="@color/vn_text_primary"
                     android:textSize="15sp"
                     android:textStyle="bold" />
@@ -123,20 +123,20 @@
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
                     android:layout_marginTop="4dp"
-                    android:text="Отметьте нужные программы галочками. В разделе «Настройка названий» можно задать короткие фразы (например, «ТГ» или «ВБ») и сразу прослушать их."
+                    android:text="Отметьте нужные программы в «Приложениях», задайте короткие имена («ТГ», «ВБ», «Сбер») в «Названиях» и при желании включите озвучку отправителей в «Контактах»."
                     android:textColor="@color/vn_text_secondary"
                     android:textSize="13sp" />
 
                 <View
                     android:layout_width="match_parent"
                     android:layout_height="1dp"
-                    android:layout_marginVertical="14dp"
+                    android:layout_marginVertical="12dp"
                     android:background="@color/vn_border_hairline" />
 
                 <TextView
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
-                    android:text="04. Озвучка имени контакта"
+                    android:text="Шаг 4. Текст сообщений и стоп-слова"
                     android:textColor="@color/vn_text_primary"
                     android:textSize="15sp"
                     android:textStyle="bold" />
@@ -145,20 +145,30 @@
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
                     android:layout_marginTop="4dp"
-                    android:text="В разделе «Контакты для озвучки» включите тумблер и выберите режим: «Только выбранные» или «Все отправители». Нажмите карандаш, чтобы задать короткую фразу (например, «Жена» вместо «Жена Теле2»). Незнакомые контакты из мессенджеров сами появляются вверху списка после первого уведомления или добавляются вручную кнопкой «+»."
+                    android:text="По умолчанию переписка не читается. В разделе «Текст и фильтры» можно разрешить чтение текста только для выбранных мессенджеров, скрыть 4-значные коды/суммы, убрать ссылки и задать стоп-слова («печатает», «реакция», «акция»)."
                     android:textColor="@color/vn_text_secondary"
                     android:textSize="13sp" />
+
+                <com.google.android.material.button.MaterialButton
+                    android:id="@+id/btn_guide_open_filters"
+                    style="@style/Widget.Material3.Button.TextButton"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:paddingHorizontal="0dp"
+                    android:text="Открыть текст и фильтры →"
+                    android:textAllCaps="false"
+                    android:textColor="@color/vn_accent" />
 
                 <View
                     android:layout_width="match_parent"
                     android:layout_height="1dp"
-                    android:layout_marginVertical="14dp"
+                    android:layout_marginVertical="10dp"
                     android:background="@color/vn_border_hairline" />
 
                 <TextView
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
-                    android:text="05. Голос, громкость и системный звук"
+                    android:text="Шаг 5. Звонки, наушники, экран и тихие часы"
                     android:textColor="@color/vn_text_primary"
                     android:textSize="15sp"
                     android:textStyle="bold" />
@@ -167,7 +177,39 @@
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
                     android:layout_marginTop="4dp"
-                    android:text="Чтобы стандартный сигнал не перебивал речь, откройте Настройки телефона → Звук и вибрация → Звук уведомлений по умолчанию и выберите «Нет звука» (ползунок громкости уведомлений при этом не убирайте в ноль!). В беззвучном режиме и режиме вибрации озвучка отключается намеренно. Если голоса нет или звучит акцент — зайдите в «Настройки голоса» → «Скачать голоса»."
+                    android:text="• Во время звонка: пропускать или откладывать озвучку до конца разговора.\n• Режим наушников: динамик, любые наушники или только Bluetooth/авто.\n• Не озвучивать при включённом экране.\n• Канал громкости: Уведомления, Медиа или Будильник."
+                    android:textColor="@color/vn_text_secondary"
+                    android:textSize="13sp" />
+
+                <com.google.android.material.button.MaterialButton
+                    android:id="@+id/btn_guide_open_audio"
+                    style="@style/Widget.Material3.Button.TextButton"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:paddingHorizontal="0dp"
+                    android:text="Условия и тишина →"
+                    android:textAllCaps="false"
+                    android:textColor="@color/vn_accent" />
+
+                <View
+                    android:layout_width="match_parent"
+                    android:layout_height="1dp"
+                    android:layout_marginVertical="10dp"
+                    android:background="@color/vn_border_hairline" />
+
+                <TextView
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:text="Шаг 6. Голос, писк «динь-дон» и быстрая пауза"
+                    android:textColor="@color/vn_text_primary"
+                    android:textSize="15sp"
+                    android:textStyle="bold" />
+
+                <TextView
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="4dp"
+                    android:text="Чтобы стандартный сигнал не перебивал речь, поставьте в настройках телефона звук уведомлений «Нет звука» (ползунок громкости уведомлений оставьте включённым). Для быстрой паузы добавьте плитку «Озвучка» в верхнюю шторку или виджет на экран."
                     android:textColor="@color/vn_text_secondary"
                     android:textSize="13sp" />
 
@@ -180,28 +222,42 @@
                     android:text="Открыть настройки голоса →"
                     android:textAllCaps="false"
                     android:textColor="@color/vn_accent" />
+            </LinearLayout>
+        </com.google.android.material.card.MaterialCardView>
 
-                <View
-                    android:layout_width="match_parent"
-                    android:layout_height="1dp"
-                    android:layout_marginVertical="10dp"
-                    android:background="@color/vn_border_hairline" />
+        <!-- OEM Specific Instructions Card -->
+        <com.google.android.material.card.MaterialCardView
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="14dp"
+            app:cardBackgroundColor="@color/vn_bg_surface"
+            app:cardCornerRadius="20dp"
+            app:cardElevation="0dp"
+            app:strokeColor="@color/vn_border_hairline"
+            app:strokeWidth="1dp">
+
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:orientation="vertical"
+                android:padding="18dp">
 
                 <TextView
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
-                    android:text="06. Пробный период 3 дня и полная версия"
+                    android:text="Настройки под разные марки телефонов"
                     android:textColor="@color/vn_text_primary"
-                    android:textSize="15sp"
+                    android:textSize="16sp"
                     android:textStyle="bold" />
 
                 <TextView
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
-                    android:layout_marginTop="4dp"
-                    android:text="Первые 3 дня все функции работают бесплатно. После завершения пробного периода все настройки остаются доступны, а озвучка возобновляется после разовой покупки Pro через RuStore."
+                    android:layout_marginTop="10dp"
+                    android:lineSpacingExtra="2dp"
+                    android:text="• Xiaomi / Redmi / POCO (MIUI / HyperOS):\nНастройки → Приложения → Говорящие Уведомления → ⋮ (Разрешить ограниченные настройки), включите «Автозапуск», Контроль активности → «Нет ограничений» и поставьте замок в недавних.\n\n• Samsung Galaxy (One UI):\nБатарея → «Неограниченно»; Обслуживание устройства → Батарея → Приложения в режиме без сна → добавить приложение. Если в наушниках тихо, включите канал «Медиа».\n\n• Huawei / Honor (EMUI / MagicOS):\nНастройки → Батарея → Запуск приложений → Управление вручную (включить все 3 пункта). Если нет русского голоса — установите движок RHVoice из RuStore/AppGallery и выберите его в разделе «Синтез речи».\n\n• OPPO / Realme / OnePlus (ColorOS):\nО приложении → Использование батареи → Разрешить фоновую работу и автозапуск.\n\n• Vivo / iQOO (Funtouch / OriginOS):\nБатарея → Разрешить высокое фоновое энергопотребление + iManager → Автозапуск.\n\n• TECNO / Infinix (HiOS / XOS):\nPhone Master → Автозапуск + убрать приложение из «Заморозки».\n\n• Google Pixel / Nothing / Чистый Android 13–16:\nСнимите «Ограниченные настройки» через меню ⋮ на странице приложения и поставьте батарею «Не ограничено»."
                     android:textColor="@color/vn_text_secondary"
-                    android:textSize="13sp" />
+                    android:textSize="12.5sp" />
             </LinearLayout>
         </com.google.android.material.card.MaterialCardView>
 

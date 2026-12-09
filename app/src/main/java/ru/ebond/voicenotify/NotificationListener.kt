@@ -1,13 +1,15 @@
 package ru.ebond.voicenotify
 
 import android.app.Notification
-import android.app.Person
 import android.content.Context
 import android.content.SharedPreferences
 import android.media.AudioDeviceInfo
 import android.media.AudioManager
 import android.os.Build
 import android.os.Bundle
+import android.os.Handler
+import android.os.Looper
+import android.os.PowerManager
 import android.service.notification.NotificationListenerService
 import android.service.notification.StatusBarNotification
 import android.util.Log
@@ -16,37 +18,81 @@ import java.util.concurrent.ConcurrentHashMap
 
 class NotificationListener : NotificationListenerService() {
 
-    private val lastSpokenTimes = ConcurrentHashMap<String, Long>()
+    private val lastSpokenTimestamps = ConcurrentHashMap<String, Long>()
+    private val mainHandler = Handler(Looper.getMainLooper())
+    private val deferredAfterCallQueue = mutableListOf<String>()
+    private var isMonitoringCallEnd = false
+
+    private val builtInAppNames = mapOf(
+        "org.telegram.messenger" to "Телеграм",
+        "com.whatsapp" to "Ватсап",
+        "ru.oneme.app" to "Макс",
+        "com.vkontakte.android" to "ВКонтакте",
+        "ru.sberbankmobile" to "Сбер",
+        "com.idamob.tinkoff.android" to "Тэ Банк",
+        "ru.ozon.app.android" to "Озон",
+        "com.wildberries.ru" to "Вайлдберриз",
+        "com.google.android.gm" to "Джимейл",
+        "com.google.android.youtube" to "Ютуб",
+        "com.spotify.music" to "Спотифай",
+        "com.instagram.android" to "Инстаграм",
+        "com.android.vending" to "Плей Маркет"
+    )
+
+    private val callMonitorRunnable = object : Runnable {
+        override fun run() {
+            if (isInCallNow(this@NotificationListener)) {
+                mainHandler.postDelayed(this, 1500L)
+                return
+            }
+
+            val phrasesToSpeak: List<String>
+            synchronized(deferredAfterCallQueue) {
+                phrasesToSpeak = deferredAfterCallQueue.toList()
+                deferredAfterCallQueue.clear()
+                isMonitoringCallEnd = false
+            }
+
+            val app = application as? VoiceNotifyApp ?: return
+            phrasesToSpeak.forEachIndexed { index, phrase ->
+                app.speakAppName(phrase, delayMs = 800L + index * 1400L)
+            }
+        }
+    }
+
+    override fun onDestroy() {
+        mainHandler.removeCallbacks(callMonitorRunnable)
+        super.onDestroy()
+    }
 
     override fun onNotificationPosted(sbn: StatusBarNotification?) {
-        super.onNotificationPosted(sbn)
-        sbn ?: return
+        if (sbn == null) return
+        val pkg = sbn.packageName ?: return
+        if (pkg == packageName) return
 
-        val packageName = sbn.packageName ?: return
-        if (packageName == this.packageName || packageName == "android") return
-
-        val flags = sbn.notification.flags
-        if ((flags and Notification.FLAG_ONGOING_EVENT) != 0) return
-        if ((flags and Notification.FLAG_GROUP_SUMMARY) != 0) return
+        val notification = sbn.notification ?: return
+        if ((notification.flags and Notification.FLAG_ONGOING_EVENT) != 0) return
+        if ((notification.flags and Notification.FLAG_GROUP_SUMMARY) != 0) return
 
         val prefs = getSharedPreferences("VoiceNotifyPrefs", Context.MODE_PRIVATE)
+        if (!prefs.getBoolean("keep_alive_active", true)) return
 
-        if (!prefs.getBoolean("master_voice_enabled", true)) {
-            Log.d("VoiceNotify", "Пропуск: приложение поставлено на паузу")
-            return
-        }
-
-        if (!TrialManager.isAccessAllowed(this)) {
+        if (!isTrialOrProActive(this, prefs)) {
             Log.d("VoiceNotify", "3-дневный триал завершён: без оплаты не озвучиваем")
             return
         }
 
         val enabledApps = prefs.getStringSet("enabled_apps", emptySet()) ?: emptySet()
-        if (!enabledApps.contains(packageName)) return
+        if (!enabledApps.contains(pkg)) return
+
+        if (prefs.getBoolean("skip_when_screen_on", false) && isScreenOn()) {
+            Log.d("VoiceNotify", "Пропуск: экран сейчас включён")
+            return
+        }
 
         val audioRule = prefs.getString("audio_route_rule", "all") ?: "all"
         if (!isAudioRouteAllowed(this, audioRule)) {
-            Log.d("VoiceNotify", "Пропуск: не выполнены условия наушников ($audioRule)")
+            Log.d("VoiceNotify", "Пропуск: аудиовыход не соответствует ($audioRule)")
             return
         }
 
@@ -55,72 +101,71 @@ class NotificationListener : NotificationListenerService() {
             return
         }
 
-        val appName = getAppNameFromPackage(packageName)
-        val cleanSender = extractCleanedSender(sbn, appName)
+        val extras = notification.extras ?: Bundle.EMPTY
+        val rawSender = extractSenderName(extras)
+        val rawBody = extractMessageBody(extras)
 
-        val dedupKey = if (cleanSender.isNotEmpty()) "$packageName:${cleanSender.lowercase()}" else packageName
-        val currentTime = System.currentTimeMillis()
-        val lastTime = lastSpokenTimes[dedupKey] ?: 0L
-        if ((currentTime - lastTime) < 3000L) return
-        lastSpokenTimes[dedupKey] = currentTime
+        val stopWordsRaw = prefs.getString("stop_words", "печатает, набирает, реакци, промокод, акция") ?: ""
+        if (matchesStopWords(stopWordsRaw, "$rawSender $rawBody")) {
+            Log.d("VoiceNotify", "Пропуск по фильтру стоп-слов")
+            return
+        }
 
-        val finalPhrase = buildSpokenPhraseWithContact(prefs, appName, cleanSender)
-        Log.d("VoiceNotify", "Озвучиваем уведомление: $finalPhrase ($packageName)")
+        val now = System.currentTimeMillis()
+        val dedupKey = "$pkg|$rawSender|$rawBody"
+        val prevTimestamp = lastSpokenTimestamps[dedupKey] ?: 0L
+        if (now - prevTimestamp < 3000L) {
+            return
+        }
+        lastSpokenTimestamps[dedupKey] = now
+
+        val appName = resolveSpokenAppName(prefs, pkg)
+        var finalPhrase = buildSpokenPhraseWithContact(prefs, rawSender, appName)
+
+        if (prefs.getBoolean("speak_message_text", false)) {
+            val textApps = prefs.getStringSet("text_enabled_apps", emptySet()) ?: emptySet()
+            if (textApps.contains(pkg) && rawBody.isNotEmpty()) {
+                val safeBody = sanitizeMessageBody(prefs, rawBody)
+                if (safeBody.isNotEmpty()) {
+                    finalPhrase = "$finalPhrase: $safeBody"
+                }
+            }
+        }
+
+        if (isInCallNow(this)) {
+            val callBehavior = prefs.getString("call_behavior", "skip") ?: "skip"
+            if (callBehavior == "delay_after_call") {
+                synchronized(deferredAfterCallQueue) {
+                    if (deferredAfterCallQueue.size >= 5) {
+                        deferredAfterCallQueue.removeAt(0)
+                    }
+                    deferredAfterCallQueue.add(finalPhrase)
+                    if (!isMonitoringCallEnd) {
+                        isMonitoringCallEnd = true
+                        mainHandler.postDelayed(callMonitorRunnable, 1500L)
+                    }
+                }
+                Log.d("VoiceNotify", "Идёт звонок: отложено до окончания разговора")
+            } else {
+                Log.d("VoiceNotify", "Пропуск: идёт телефонный разговор")
+            }
+            return
+        }
 
         (application as VoiceNotifyApp).speakAppName(finalPhrase, delayMs = 550L)
     }
 
-    private fun extractCleanedSender(sbn: StatusBarNotification, appName: String): String {
-        val extras = sbn.notification.extras ?: return ""
-        val rawSender = extractSenderName(extras)
-        if (rawSender.isEmpty()) return ""
+    private fun resolveSpokenAppName(prefs: SharedPreferences, pkg: String): String {
+        val custom = prefs.getString("custom_name_$pkg", null)?.trim()
+        if (!custom.isNullOrEmpty()) return custom
 
-        val cleanSender = rawSender
-            .substringAfterLast(":")
-            .replace(Regex("\\s*\\(\\d+.*?\\)$"), "")
-            .trim()
+        builtInAppNames[pkg]?.let { return it }
 
-        if (cleanSender.isEmpty() || cleanSender.equals(appName, ignoreCase = true)) {
-            return ""
-        }
-        return cleanSender
-    }
-
-    private fun buildSpokenPhraseWithContact(
-        prefs: SharedPreferences,
-        appName: String,
-        cleanSender: String
-    ): String {
-        if (cleanSender.isEmpty()) return appName
-
-        val recent = prefs.getStringSet("recent_senders", emptySet())?.toMutableSet() ?: mutableSetOf()
-        if (recent.add(cleanSender)) {
-            val trimmed = if (recent.size > 25) recent.toList().takeLast(25).toSet() else recent
-            prefs.edit().putStringSet("recent_senders", trimmed).apply()
-        }
-
-        if (!prefs.getBoolean("speak_contacts_enabled", false)) {
-            Log.d("VoiceNotify", "Контакты выключены (speak_contacts_enabled=false)")
-            return appName
-        }
-
-        val key = cleanSender.lowercase()
-        val enabledContacts = prefs.getStringSet("enabled_contacts", emptySet()) ?: emptySet()
-        val mode = prefs.getString("contacts_mode", "selected_only") ?: "selected_only"
-
-        val matchedKey = findMatchingContactKey(enabledContacts, cleanSender)
-        val customKey = matchedKey ?: key
-        val customText = (prefs.getString("custom_contact_$customKey", null)
-            ?: prefs.getString("custom_contact_$key", null))?.trim()
-
-        Log.d("VoiceNotify", "Отправитель='$cleanSender', mode='$mode', saved=$enabledContacts, matched='$matchedKey'")
-
-        return when {
-            mode == "all" || matchedKey != null -> {
-                val contactSpoken = if (!customText.isNullOrEmpty()) customText else cleanSender
-                "$appName, $contactSpoken"
-            }
-            else -> appName
+        return try {
+            val info = packageManager.getApplicationInfo(pkg, 0)
+            packageManager.getApplicationLabel(info).toString()
+        } catch (_: Exception) {
+            pkg
         }
     }
 
@@ -132,7 +177,7 @@ class NotificationListener : NotificationListenerService() {
             if (lastBundle != null) {
                 if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
                     @Suppress("DEPRECATION")
-                    val person = lastBundle.getParcelable<Person>("sender_person")
+                    val person = lastBundle.getParcelable<android.app.Person>("sender_person")
                     val personName = person?.name?.toString()?.trim()
                     if (!personName.isNullOrEmpty()) return personName
                 }
@@ -147,6 +192,96 @@ class NotificationListener : NotificationListenerService() {
             extras.getCharSequence(Notification.EXTRA_TITLE_BIG)?.toString()
         )
         return candidates.firstOrNull { !it.isNullOrBlank() }?.trim().orEmpty()
+    }
+
+    private fun extractMessageBody(extras: Bundle): String {
+        @Suppress("DEPRECATION")
+        val rawMessages = extras.getParcelableArray(Notification.EXTRA_MESSAGES)
+        if (!rawMessages.isNullOrEmpty()) {
+            val lastBundle = rawMessages.lastOrNull() as? Bundle
+            val msgText = lastBundle?.getCharSequence("text")?.toString()?.trim()
+            if (!msgText.isNullOrEmpty()) return msgText
+        }
+
+        val bigText = extras.getCharSequence(Notification.EXTRA_BIG_TEXT)?.toString()?.trim()
+        if (!bigText.isNullOrEmpty()) return bigText
+
+        return extras.getCharSequence(Notification.EXTRA_TEXT)?.toString()?.trim().orEmpty()
+    }
+
+    private fun sanitizeMessageBody(prefs: SharedPreferences, rawBody: String): String {
+        var cleaned = rawBody.trim()
+        if (cleaned.isEmpty()) return ""
+
+        if (prefs.getBoolean("clean_links_emoji", true)) {
+            cleaned = cleaned.replace(Regex("https?://\\S+", RegexOption.IGNORE_CASE), "ссылка")
+            cleaned = cleaned.replace(Regex("[\\uD83C-\\uDBFF\\uDC00-\\uDFFF]+"), "")
+            cleaned = cleaned.replace(Regex("[\\u2600-\\u27BF]"), "")
+        }
+
+        if (prefs.getBoolean("mask_digit_codes", true)) {
+            cleaned = cleaned.replace(Regex("\\b\\d{4,}\\b"), "код скрыт")
+        }
+
+        cleaned = cleaned.replace(Regex("\\s+"), " ").trim()
+        val maxLen = prefs.getInt("max_message_length", 120).coerceIn(40, 300)
+        if (cleaned.length > maxLen) {
+            cleaned = cleaned.take(maxLen).trimEnd() + "…"
+        }
+        return cleaned
+    }
+
+    private fun matchesStopWords(stopWordsRaw: String, haystack: String): Boolean {
+        if (stopWordsRaw.isBlank() || haystack.isBlank()) return false
+        val lowerHaystack = haystack.lowercase()
+        val words = stopWordsRaw.split(',', '\n', ';')
+            .map { it.trim().lowercase() }
+            .filter { it.isNotEmpty() }
+        return words.any { lowerHaystack.contains(it) }
+    }
+
+    private fun buildSpokenPhraseWithContact(
+        prefs: SharedPreferences,
+        rawSender: String,
+        appName: String
+    ): String {
+        if (rawSender.isEmpty()) return appName
+
+        val cleanSender = rawSender
+            .substringAfterLast(":")
+            .replace(Regex("\\s*\\(\\d+.*?\\)$"), "")
+            .trim()
+
+        if (cleanSender.isEmpty() || cleanSender.equals(appName, ignoreCase = true)) {
+            return appName
+        }
+
+        val recent = prefs.getStringSet("recent_senders", emptySet())?.toMutableSet() ?: mutableSetOf()
+        if (recent.add(cleanSender)) {
+            val trimmedRecent = if (recent.size > 25) recent.toList().takeLast(25).toSet() else recent
+            prefs.edit().putStringSet("recent_senders", trimmedRecent).apply()
+        }
+
+        if (!prefs.getBoolean("speak_contacts_enabled", false)) {
+            return appName
+        }
+
+        val key = cleanSender.lowercase()
+        val enabledContacts = prefs.getStringSet("enabled_contacts", emptySet()) ?: emptySet()
+        val mode = prefs.getString("contacts_mode", "selected_only") ?: "selected_only"
+
+        val matchedKey = findMatchingContactKey(enabledContacts, cleanSender)
+        val customKey = matchedKey ?: key
+        val customText = (prefs.getString("custom_contact_$customKey", null)
+            ?: prefs.getString("custom_contact_$key", null))?.trim()
+
+        return when {
+            mode == "all" || matchedKey != null -> {
+                val contactSpoken = if (!customText.isNullOrEmpty()) customText else cleanSender
+                "$appName, $contactSpoken"
+            }
+            else -> appName
+        }
     }
 
     private fun findMatchingContactKey(enabledContacts: Set<String>, sender: String): String? {
@@ -174,6 +309,30 @@ class NotificationListener : NotificationListenerService() {
             .split(Regex("\\s+"))
             .filter { it.isNotBlank() }
             .toSet()
+    }
+
+    private fun isScreenOn(): Boolean {
+        val pm = getSystemService(Context.POWER_SERVICE) as? PowerManager ?: return false
+        return pm.isInteractive
+    }
+
+    private fun isInCallNow(context: Context): Boolean {
+        val am = context.getSystemService(Context.AUDIO_SERVICE) as? AudioManager ?: return false
+        val mode = am.mode
+        return mode == AudioManager.MODE_IN_CALL ||
+                mode == AudioManager.MODE_IN_COMMUNICATION ||
+                mode == AudioManager.MODE_RINGTONE
+    }
+
+    private fun isTrialOrProActive(context: Context, prefs: SharedPreferences): Boolean {
+        if (prefs.getBoolean("is_pro", false) || TrialManager.isPro(context)) return true
+        var firstLaunch = prefs.getLong("first_launch_time", 0L)
+        if (firstLaunch == 0L) {
+            firstLaunch = System.currentTimeMillis()
+            prefs.edit().putLong("first_launch_time", firstLaunch).apply()
+        }
+        val daysPassed = (System.currentTimeMillis() - firstLaunch) / (1000L * 60L * 60L * 24L)
+        return daysPassed < 3L
     }
 
     private fun isAudioRouteAllowed(context: Context, rule: String): Boolean {
@@ -211,37 +370,6 @@ class NotificationListener : NotificationListenerService() {
             nowMin in startMin until endMin
         } else {
             nowMin >= startMin || nowMin < endMin
-        }
-    }
-
-    private fun getAppNameFromPackage(packageName: String): String {
-        val prefs = getSharedPreferences("VoiceNotifyPrefs", Context.MODE_PRIVATE)
-        val customName = prefs.getString("custom_name_$packageName", null)
-        if (!customName.isNullOrBlank()) return customName
-
-        val russianNames = mapOf(
-            "ru.oneme.app" to "Макс",
-            "com.whatsapp" to "Ватсап",
-            "org.telegram.messenger" to "Телеграм",
-            "com.vkontakte.android" to "ВКонтакте",
-            "ru.sberbankmobile" to "Сбер",
-            "com.google.android.gm" to "Джимейл",
-            "ru.yandex.searchplugin" to "Яндекс",
-            "com.yandex.browser" to "Яндекс Браузер",
-            "com.instagram.android" to "Инстаграм",
-            "com.android.vending" to "Плей Маркет",
-            "com.google.android.youtube" to "Ютуб",
-            "com.spotify.music" to "Спотифай",
-            "ru.ozon.app.android" to "Озон",
-            "com.wildberries.ru" to "Вайлдберриз"
-        )
-        if (russianNames.containsKey(packageName)) return russianNames[packageName]!!
-
-        return try {
-            val appInfo = packageManager.getApplicationInfo(packageName, 0)
-            packageManager.getApplicationLabel(appInfo).toString()
-        } catch (_: Exception) {
-            packageName
         }
     }
 }

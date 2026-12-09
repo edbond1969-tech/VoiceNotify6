@@ -2,6 +2,7 @@ package ru.ebond.voicenotify
 
 import android.app.Application
 import android.content.Context
+import android.content.SharedPreferences
 import android.media.AudioAttributes
 import android.media.AudioFocusRequest
 import android.media.AudioManager
@@ -10,123 +11,146 @@ import android.os.Handler
 import android.os.Looper
 import android.speech.tts.TextToSpeech
 import android.speech.tts.UtteranceProgressListener
-import android.speech.tts.Voice
 import android.util.Log
+import java.util.Collections
+import java.util.LinkedList
 import java.util.Locale
-import java.util.UUID
+import java.util.concurrent.ConcurrentHashMap
 
 class VoiceNotifyApp : Application(), TextToSpeech.OnInitListener {
 
-    private var tts: TextToSpeech? = null
-    private var isTtsReady = false
     private val mainHandler = Handler(Looper.getMainLooper())
-    private var audioFocusRequest: AudioFocusRequest? = null
+    private var tts: TextToSpeech? = null
+    @Volatile
+    private var isTtsReady = false
+    @Volatile
+    private var isInitializing = false
+
+    private val pendingQueue = Collections.synchronizedList(LinkedList<PendingPhrase>())
+    private val activeUtterances = ConcurrentHashMap.newKeySet<String>()
+    private val retriedUtterances = ConcurrentHashMap<String, PendingPhrase>()
+
+    private var audioManager: AudioManager? = null
+    private var currentFocusRequest: AudioFocusRequest? = null
+    private val focusChangeListener = AudioManager.OnAudioFocusChangeListener { }
+
+    private data class PendingPhrase(
+        val text: String,
+        val retried: Boolean = false
+    )
 
     override fun onCreate() {
         super.onCreate()
-        TrialManager.initTrial(this)
-        tts = TextToSpeech(this, this)
+        audioManager = getSystemService(Context.AUDIO_SERVICE) as? AudioManager
+        initTtsEngine()
+    }
+
+    private fun initTtsEngine() {
+        if (isInitializing) return
+        isInitializing = true
+        isTtsReady = false
+        try {
+            tts?.stop()
+            tts?.shutdown()
+        } catch (_: Exception) {
+        }
+        try {
+            tts = TextToSpeech(this, this)
+        } catch (e: Exception) {
+            isInitializing = false
+            Log.e(TAG, "Ошибка создания TextToSpeech", e)
+        }
+    }
+
+    fun restartTtsEngine() {
+        mainHandler.post {
+            isInitializing = false
+            initTtsEngine()
+        }
+    }
+
+    fun applySavedAudioAttributes() {
+        val engine = tts ?: return
+        val prefs = getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+        try {
+            applyAudioAttributes(engine, prefs)
+        } catch (_: Exception) {
+        }
     }
 
     override fun onInit(status: Int) {
-        if (status == TextToSpeech.SUCCESS) {
-            val ruLocale = Locale("ru", "RU")
-            val result = tts?.setLanguage(ruLocale)
-            if (result == TextToSpeech.LANG_MISSING_DATA || result == TextToSpeech.LANG_NOT_SUPPORTED) {
-                Log.w("VoiceNotify", "Русский пакет TTS не установлен или не поддерживается")
-            }
-
-            tts?.setAudioAttributes(
-                AudioAttributes.Builder()
-                    .setUsage(AudioAttributes.USAGE_NOTIFICATION)
-                    .setContentType(AudioAttributes.CONTENT_TYPE_SPEECH)
-                    .build()
-            )
-
-            tts?.setOnUtteranceProgressListener(object : UtteranceProgressListener() {
-                override fun onStart(utteranceId: String?) {}
-                override fun onDone(utteranceId: String?) {
-                    abandonAudioFocus()
-                }
-                @Deprecated("Deprecated in Java")
-                override fun onError(utteranceId: String?) {
-                    abandonAudioFocus()
-                }
-            })
-
-            applySavedVoice()
-            isTtsReady = true
-        } else {
-            Log.e("VoiceNotify", "Ошибка инициализации TTS: $status")
-        }
-    }
-
-    fun applySavedVoice() {
-        val engine = tts ?: return
-        val prefs = getSharedPreferences("VoiceNotifyPrefs", Context.MODE_PRIVATE)
-        val savedVoiceName = prefs.getString("selected_voice_name", "").orEmpty()
-        val voices = engine.voices ?: return
-
-        val chosen = if (savedVoiceName.isNotEmpty()) {
-            voices.firstOrNull {
-                it.name == savedVoiceName &&
-                        !it.features.contains(TextToSpeech.Engine.KEY_FEATURE_NOT_INSTALLED)
-            }
-        } else {
-            null
-        } ?: voices
-            .filter {
-                it.locale.language.equals("ru", ignoreCase = true) &&
-                        !it.features.contains(TextToSpeech.Engine.KEY_FEATURE_NOT_INSTALLED)
-            }
-            .sortedWith(
-                compareByDescending<Voice> { it.quality }
-                    .thenBy { it.isNetworkConnectionRequired }
-            )
-            .firstOrNull()
-
-        if (chosen != null) {
-            engine.voice = chosen
-        }
-    }
-
-    fun speakAppName(appName: String, delayMs: Long = 0L) {
-        if (!TrialManager.isAccessAllowed(this)) {
-            Log.d("VoiceNotify", "Озвучка отключена: пробный период завершён")
+        isInitializing = false
+        if (status != TextToSpeech.SUCCESS) {
+            isTtsReady = false
+            Log.e(TAG, "Не удалось инициализировать TTS: status=$status")
             return
         }
 
-        val textToSpeak = appName
-            .replace(Regex("[_/]+"), " ")
-            .replace(Regex("\\s+"), " ")
-            .trim()
-        if (textToSpeak.isEmpty()) return
+        val engine = tts ?: return
+        try {
+            val ruLocale = Locale("ru", "RU")
+            val langRes = engine.setLanguage(ruLocale)
+            if (langRes == TextToSpeech.LANG_MISSING_DATA || langRes == TextToSpeech.LANG_NOT_SUPPORTED) {
+                engine.language = Locale.getDefault()
+            }
+            applyAudioAttributes(engine)
+            attachProgressListener(engine)
+            isTtsReady = true
+            flushPendingQueue()
+        } catch (e: Exception) {
+            isTtsReady = false
+            Log.e(TAG, "Ошибка настройки TTS в onInit", e)
+        }
+    }
+
+    private fun attachProgressListener(engine: TextToSpeech) {
+        engine.setOnUtteranceProgressListener(object : UtteranceProgressListener() {
+            override fun onStart(utteranceId: String?) = Unit
+
+            override fun onDone(utteranceId: String?) {
+                if (utteranceId != null) {
+                    activeUtterances.remove(utteranceId)
+                    retriedUtterances.remove(utteranceId)
+                }
+                if (activeUtterances.isEmpty()) {
+                    mainHandler.post { abandonAudioFocus() }
+                }
+            }
+
+            @Deprecated("Deprecated in Java")
+            override fun onError(utteranceId: String?) {
+                handleUtteranceFailure(utteranceId)
+            }
+
+            override fun onError(utteranceId: String?, errorCode: Int) {
+                handleUtteranceFailure(utteranceId)
+            }
+        })
+    }
+
+    private fun handleUtteranceFailure(utteranceId: String?) {
+        if (utteranceId != null) {
+            activeUtterances.remove(utteranceId)
+            val failed = retriedUtterances.remove(utteranceId)
+            if (failed != null && !failed.retried) {
+                pendingQueue.add(PendingPhrase(failed.text, retried = true))
+                restartTtsEngine()
+                return
+            }
+        }
+        if (activeUtterances.isEmpty()) {
+            mainHandler.post { abandonAudioFocus() }
+        }
+    }
+
+    @JvmOverloads
+    fun speakAppName(text: String, delayMs: Long = 0L) {
+        val cleanText = text.trim()
+        if (cleanText.isEmpty()) return
 
         val task = Runnable {
-            val engine = tts
-            if (engine == null || !isTtsReady) {
-                Log.w("VoiceNotify", "TTS ещё не готов")
-                return@Runnable
-            }
-
-            val prefs = getSharedPreferences("VoiceNotifyPrefs", Context.MODE_PRIVATE)
-            val speed = prefs.getFloat("tts_speed", 1.0f).coerceIn(0.5f, 1.5f)
-            val pitch = prefs.getFloat("tts_pitch", 1.0f).coerceIn(0.80f, 1.20f)
-
-            applySavedVoice()
-            engine.setSpeechRate(speed)
-            engine.setPitch(pitch)
-
-            requestAudioFocusDuck()
-
-            val params = Bundle().apply {
-                putInt(TextToSpeech.Engine.KEY_PARAM_STREAM, AudioManager.STREAM_NOTIFICATION)
-            }
-            val utteranceId = UUID.randomUUID().toString()
-            val queueMode = if (delayMs == 0L) TextToSpeech.QUEUE_FLUSH else TextToSpeech.QUEUE_ADD
-            engine.speak(textToSpeak, queueMode, params, utteranceId)
+            speakInternal(PendingPhrase(cleanText, retried = false))
         }
-
         if (delayMs > 0L) {
             mainHandler.postDelayed(task, delayMs)
         } else {
@@ -136,33 +160,182 @@ class VoiceNotifyApp : Application(), TextToSpeech.OnInitListener {
 
     fun stopSpeaking() {
         mainHandler.removeCallbacksAndMessages(null)
-        tts?.stop()
+        pendingQueue.clear()
+        activeUtterances.clear()
+        retriedUtterances.clear()
+        try {
+            tts?.stop()
+        } catch (_: Exception) {
+        }
         abandonAudioFocus()
     }
 
-    private fun requestAudioFocusDuck() {
-        val audioManager = getSystemService(Context.AUDIO_SERVICE) as AudioManager
+    private fun flushPendingQueue() {
+        while (pendingQueue.isNotEmpty()) {
+            val next = synchronized(pendingQueue) {
+                if (pendingQueue.isNotEmpty()) pendingQueue.removeAt(0) else null
+            } ?: break
+            speakInternal(next)
+        }
+    }
+
+    private fun speakInternal(phrase: PendingPhrase) {
+        val engine = tts
+        if (engine == null || !isTtsReady) {
+            pendingQueue.add(phrase)
+            if (!isInitializing) {
+                initTtsEngine()
+            }
+            return
+        }
+
+        val prefs = getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+
+        try {
+            applyAudioAttributes(engine, prefs)
+            requestAudioFocus(prefs)
+
+            val speed = readSpeed(prefs)
+            val pitch = readPitch(prefs)
+            engine.setSpeechRate(speed)
+            engine.setPitch(pitch)
+
+            val savedVoiceName = try {
+                prefs.getString("selected_voice_name", "").orEmpty()
+            } catch (_: Exception) {
+                ""
+            }
+            if (savedVoiceName.isNotEmpty()) {
+                val targetVoice = try {
+                    engine.voices?.firstOrNull { it.name == savedVoiceName }
+                } catch (_: Exception) {
+                    null
+                }
+                if (targetVoice != null) {
+                    engine.voice = targetVoice
+                }
+            }
+
+            val utteranceId = "vn_${System.currentTimeMillis()}_${activeUtterances.size}"
+            val params = Bundle().apply {
+                putInt(TextToSpeech.Engine.KEY_PARAM_STREAM, getLegacyAudioStream(prefs))
+            }
+
+            activeUtterances.add(utteranceId)
+            retriedUtterances[utteranceId] = phrase
+
+            val result = engine.speak(
+                phrase.text,
+                TextToSpeech.QUEUE_ADD,
+                params,
+                utteranceId
+            )
+
+            if (result != TextToSpeech.SUCCESS) {
+                activeUtterances.remove(utteranceId)
+                retriedUtterances.remove(utteranceId)
+                if (!phrase.retried) {
+                    pendingQueue.add(PendingPhrase(phrase.text, retried = true))
+                    restartTtsEngine()
+                } else if (activeUtterances.isEmpty()) {
+                    abandonAudioFocus()
+                }
+            }
+        } catch (e: Exception) {
+            Log.e(TAG, "Ошибка в speakInternal", e)
+            if (!phrase.retried) {
+                pendingQueue.add(PendingPhrase(phrase.text, retried = true))
+                restartTtsEngine()
+            } else if (activeUtterances.isEmpty()) {
+                abandonAudioFocus()
+            }
+        }
+    }
+
+    private fun readSpeed(prefs: SharedPreferences): Float {
+        return when (val raw = prefs.all["tts_speed"]) {
+            is Float -> raw.coerceIn(0.5f, 2.0f)
+            is Int -> (0.5f + raw / 100f).coerceIn(0.5f, 1.5f)
+            is Long -> (0.5f + raw / 100f).coerceIn(0.5f, 1.5f)
+            else -> 1.0f
+        }
+    }
+
+    private fun readPitch(prefs: SharedPreferences): Float {
+        return when (val raw = prefs.all["tts_pitch"]) {
+            is Float -> raw.coerceIn(0.5f, 2.0f)
+            is Int -> (0.8f + (raw / 100f) * 0.4f).coerceIn(0.8f, 1.2f)
+            is Long -> (0.8f + (raw / 100f) * 0.4f).coerceIn(0.8f, 1.2f)
+            else -> 1.0f
+        }
+    }
+
+    private fun applyAudioAttributes(
+        engine: TextToSpeech,
+        prefs: SharedPreferences = getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+    ) {
+        engine.setAudioAttributes(
+            AudioAttributes.Builder()
+                .setUsage(getAudioUsage(prefs))
+                .setContentType(AudioAttributes.CONTENT_TYPE_SPEECH)
+                .build()
+        )
+    }
+
+    private fun requestAudioFocus(prefs: SharedPreferences) {
+        val manager = audioManager ?: return
         val attrs = AudioAttributes.Builder()
-            .setUsage(AudioAttributes.USAGE_NOTIFICATION)
+            .setUsage(getAudioUsage(prefs))
             .setContentType(AudioAttributes.CONTENT_TYPE_SPEECH)
             .build()
-        val req = AudioFocusRequest.Builder(AudioManager.AUDIOFOCUS_GAIN_TRANSIENT_MAY_DUCK)
+
+        val focusReq = AudioFocusRequest.Builder(AudioManager.AUDIOFOCUS_GAIN_TRANSIENT_MAY_DUCK)
             .setAudioAttributes(attrs)
+            .setOnAudioFocusChangeListener(focusChangeListener)
             .build()
-        audioFocusRequest = req
-        audioManager.requestAudioFocus(req)
+
+        currentFocusRequest = focusReq
+        manager.requestAudioFocus(focusReq)
     }
 
     private fun abandonAudioFocus() {
-        val req = audioFocusRequest ?: return
-        val audioManager = getSystemService(Context.AUDIO_SERVICE) as AudioManager
-        audioManager.abandonAudioFocusRequest(req)
-        audioFocusRequest = null
+        val manager = audioManager ?: return
+        val req = currentFocusRequest ?: return
+        try {
+            manager.abandonAudioFocusRequest(req)
+        } catch (_: Exception) {
+        }
+        currentFocusRequest = null
     }
 
-    override fun onTerminate() {
-        super.onTerminate()
-        stopSpeaking()
-        tts?.shutdown()
+    companion object {
+        private const val TAG = "VoiceNotifyApp"
+        const val PREFS_NAME = "VoiceNotifyPrefs"
+
+        fun getAudioUsage(prefs: SharedPreferences): Int {
+            val stream = try {
+                prefs.getString("tts_audio_stream", "notification")
+            } catch (_: Exception) {
+                "notification"
+            }
+            return when (stream) {
+                "music" -> AudioAttributes.USAGE_MEDIA
+                "alarm" -> AudioAttributes.USAGE_ALARM
+                else -> AudioAttributes.USAGE_NOTIFICATION_EVENT
+            }
+        }
+
+        fun getLegacyAudioStream(prefs: SharedPreferences): Int {
+            val stream = try {
+                prefs.getString("tts_audio_stream", "notification")
+            } catch (_: Exception) {
+                "notification"
+            }
+            return when (stream) {
+                "music" -> AudioManager.STREAM_MUSIC
+                "alarm" -> AudioManager.STREAM_ALARM
+                else -> AudioManager.STREAM_NOTIFICATION
+            }
+        }
     }
 }

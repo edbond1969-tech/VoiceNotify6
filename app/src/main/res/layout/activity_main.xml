@@ -220,10 +220,10 @@
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
                     android:layout_marginTop="12dp"
+                    android:background="@color/vn_bg_surface"
                     android:gravity="center_vertical"
                     android:orientation="horizontal"
-                    android:paddingTop="12dp"
-                    android:background="@color/vn_bg_surface">
+                    android:paddingTop="12dp">
 
                     <LinearLayout
                         android:layout_width="0dp"
@@ -266,7 +266,7 @@
             </LinearLayout>
         </com.google.android.material.card.MaterialCardView>
 
-        <!-- Primary 2x2 Grid Header + Blue Instruction Button -->
+        <!-- Grid Header + Instruction Button -->
         <LinearLayout
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
@@ -306,13 +306,13 @@
                 app:iconTint="@color/vn_accent" />
         </LinearLayout>
 
+        <!-- Row 1: Приложения + Названия -->
         <LinearLayout
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:baselineAligned="false"
             android:orientation="horizontal">
 
-            <!-- Приложения -->
             <com.google.android.material.card.MaterialCardView
                 android:id="@+id/btn_app_list"
                 android:layout_width="0dp"
@@ -372,7 +372,6 @@
                 </LinearLayout>
             </com.google.android.material.card.MaterialCardView>
 
-            <!-- Названия -->
             <com.google.android.material.card.MaterialCardView
                 android:id="@+id/btn_selected_apps"
                 android:layout_width="0dp"
@@ -432,6 +431,7 @@
             </com.google.android.material.card.MaterialCardView>
         </LinearLayout>
 
+        <!-- Row 2: Контакты + Настройки голоса -->
         <LinearLayout
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
@@ -439,7 +439,6 @@
             android:baselineAligned="false"
             android:orientation="horizontal">
 
-            <!-- Контакты -->
             <com.google.android.material.card.MaterialCardView
                 android:id="@+id/btn_contacts"
                 android:layout_width="0dp"
@@ -499,7 +498,6 @@
                 </LinearLayout>
             </com.google.android.material.card.MaterialCardView>
 
-            <!-- Настройки голоса -->
             <com.google.android.material.card.MaterialCardView
                 android:id="@+id/btn_voice_settings"
                 android:layout_width="0dp"
@@ -559,78 +557,132 @@
             </com.google.android.material.card.MaterialCardView>
         </LinearLayout>
 
-        <!-- Наушники и тихие часы -->
-        <com.google.android.material.card.MaterialCardView
-            android:id="@+id/btn_audio_quiet"
+        <!-- Row 3: Текст и фильтры + Условия и тишина -->
+        <LinearLayout
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:layout_marginTop="10dp"
-            android:clickable="true"
-            android:focusable="true"
-            android:foreground="?attr/selectableItemBackground"
-            app:cardBackgroundColor="@color/vn_bg_surface"
-            app:cardCornerRadius="18dp"
-            app:cardElevation="0dp"
-            app:strokeColor="@color/vn_border_hairline"
-            app:strokeWidth="1dp">
+            android:baselineAligned="false"
+            android:orientation="horizontal">
 
-            <LinearLayout
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:gravity="center_vertical"
-                android:orientation="horizontal"
-                android:padding="14dp">
-
-                <com.google.android.material.card.MaterialCardView
-                    android:layout_width="38dp"
-                    android:layout_height="38dp"
-                    app:cardBackgroundColor="@color/vn_accent_tint"
-                    app:cardCornerRadius="11dp"
-                    app:cardElevation="0dp"
-                    app:strokeWidth="0dp">
-
-                    <ImageView
-                        android:layout_width="18dp"
-                        android:layout_height="18dp"
-                        android:layout_gravity="center"
-                        android:contentDescription="@null"
-                        android:src="@drawable/ic_vn_headphones"
-                        app:tint="@color/vn_accent" />
-                </com.google.android.material.card.MaterialCardView>
+            <com.google.android.material.card.MaterialCardView
+                android:id="@+id/btn_message_filters"
+                android:layout_width="0dp"
+                android:layout_height="match_parent"
+                android:layout_marginEnd="5dp"
+                android:layout_weight="1"
+                android:clickable="true"
+                android:focusable="true"
+                android:foreground="?attr/selectableItemBackground"
+                app:cardBackgroundColor="@color/vn_bg_surface"
+                app:cardCornerRadius="18dp"
+                app:cardElevation="0dp"
+                app:strokeColor="@color/vn_border_hairline"
+                app:strokeWidth="1dp">
 
                 <LinearLayout
-                    android:layout_width="0dp"
+                    android:layout_width="match_parent"
                     android:layout_height="wrap_content"
-                    android:layout_marginStart="12dp"
-                    android:layout_weight="1"
+                    android:minHeight="112dp"
                     android:orientation="vertical"
-                    android:paddingEnd="8dp">
+                    android:padding="14dp">
+
+                    <com.google.android.material.card.MaterialCardView
+                        android:layout_width="38dp"
+                        android:layout_height="38dp"
+                        app:cardBackgroundColor="@color/vn_accent_tint"
+                        app:cardCornerRadius="11dp"
+                        app:cardElevation="0dp"
+                        app:strokeWidth="0dp">
+
+                        <ImageView
+                            android:layout_width="18dp"
+                            android:layout_height="18dp"
+                            android:layout_gravity="center"
+                            android:contentDescription="@null"
+                            android:src="@drawable/ic_vn_edit"
+                            app:tint="@color/vn_accent" />
+                    </com.google.android.material.card.MaterialCardView>
 
                     <TextView
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"
-                        android:text="Наушники и тихие часы"
+                        android:layout_marginTop="12dp"
+                        android:text="Текст и фильтры"
                         android:textColor="@color/vn_text_primary"
                         android:textSize="15sp"
                         android:textStyle="bold" />
 
                     <TextView
+                        android:id="@+id/tvFiltersTileSubtitle"
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"
                         android:layout_marginTop="2dp"
-                        android:text="Озвучка только в наушниках и ночной режим"
+                        android:text="Чтение текста и стоп-слова"
                         android:textColor="@color/vn_text_secondary"
                         android:textSize="11sp" />
                 </LinearLayout>
+            </com.google.android.material.card.MaterialCardView>
 
-                <TextView
-                    android:layout_width="wrap_content"
+            <com.google.android.material.card.MaterialCardView
+                android:id="@+id/btn_audio_quiet"
+                android:layout_width="0dp"
+                android:layout_height="match_parent"
+                android:layout_marginStart="5dp"
+                android:layout_weight="1"
+                android:clickable="true"
+                android:focusable="true"
+                android:foreground="?attr/selectableItemBackground"
+                app:cardBackgroundColor="@color/vn_bg_surface"
+                app:cardCornerRadius="18dp"
+                app:cardElevation="0dp"
+                app:strokeColor="@color/vn_border_hairline"
+                app:strokeWidth="1dp">
+
+                <LinearLayout
+                    android:layout_width="match_parent"
                     android:layout_height="wrap_content"
-                    android:text="›"
-                    android:textColor="@color/vn_text_muted"
-                    android:textSize="22sp" />
-            </LinearLayout>
-        </com.google.android.material.card.MaterialCardView>
+                    android:minHeight="112dp"
+                    android:orientation="vertical"
+                    android:padding="14dp">
+
+                    <com.google.android.material.card.MaterialCardView
+                        android:layout_width="38dp"
+                        android:layout_height="38dp"
+                        app:cardBackgroundColor="@color/vn_accent_tint"
+                        app:cardCornerRadius="11dp"
+                        app:cardElevation="0dp"
+                        app:strokeWidth="0dp">
+
+                        <ImageView
+                            android:layout_width="18dp"
+                            android:layout_height="18dp"
+                            android:layout_gravity="center"
+                            android:contentDescription="@null"
+                            android:src="@drawable/ic_vn_headphones"
+                            app:tint="@color/vn_accent" />
+                    </com.google.android.material.card.MaterialCardView>
+
+                    <TextView
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="12dp"
+                        android:text="Условия и тишина"
+                        android:textColor="@color/vn_text_primary"
+                        android:textSize="15sp"
+                        android:textStyle="bold" />
+
+                    <TextView
+                        android:id="@+id/tvAudioTileSubtitle"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="2dp"
+                        android:text="Наушники, звонки и ночь"
+                        android:textColor="@color/vn_text_secondary"
+                        android:textSize="11sp" />
+                </LinearLayout>
+            </com.google.android.material.card.MaterialCardView>
+        </LinearLayout>
 
     </LinearLayout>
 </ScrollView>
