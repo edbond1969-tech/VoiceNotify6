@@ -1,26 +1,29 @@
 package ru.ebond.voicenotify
 
-import android.app.AlertDialog
 import android.content.Context
 import android.content.Intent
 import android.content.SharedPreferences
+import android.graphics.Typeface
 import android.os.Bundle
 import android.view.View
 import android.widget.Button
 import android.widget.EditText
 import android.widget.LinearLayout
 import android.widget.RadioGroup
+import android.widget.TextView
 import android.widget.Toast
 import androidx.appcompat.app.AppCompatActivity
+import androidx.core.content.ContextCompat
+import com.google.android.material.card.MaterialCardView
 import com.google.android.material.materialswitch.MaterialSwitch
+import com.google.android.material.radiobutton.MaterialRadioButton
 
 class MessageFiltersActivity : AppCompatActivity() {
 
     private lateinit var prefs: SharedPreferences
     private lateinit var switchSpeakMessageText: MaterialSwitch
     private lateinit var layoutBodyOptions: LinearLayout
-    private lateinit var btnSelectTextApps: Button
-    private lateinit var rgTextContactsScope: RadioGroup
+    private lateinit var layoutTextPerAppRules: LinearLayout
     private lateinit var btnOpenContactsFromFilters: Button
     private lateinit var rgTextAudioCondition: RadioGroup
     private lateinit var rgMaxBodyLength: RadioGroup
@@ -29,6 +32,7 @@ class MessageFiltersActivity : AppCompatActivity() {
     private lateinit var etStopWords: EditText
 
     private val selectedTextApps = mutableSetOf<String>()
+    private val allSendersTextApps = mutableSetOf<String>()
     private var textAppsCustomized = false
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -40,8 +44,7 @@ class MessageFiltersActivity : AppCompatActivity() {
 
         switchSpeakMessageText = findViewById(R.id.switchSpeakMessageText)
         layoutBodyOptions = findViewById(R.id.layoutBodyOptions)
-        btnSelectTextApps = findViewById(R.id.btnSelectTextApps)
-        rgTextContactsScope = findViewById(R.id.rgTextContactsScope)
+        layoutTextPerAppRules = findViewById(R.id.layoutTextPerAppRules)
         btnOpenContactsFromFilters = findViewById(R.id.btnOpenContactsFromFilters)
         rgTextAudioCondition = findViewById(R.id.rgTextAudioCondition)
         rgMaxBodyLength = findViewById(R.id.rgMaxBodyLength)
@@ -54,17 +57,20 @@ class MessageFiltersActivity : AppCompatActivity() {
         textAppsCustomized = prefs.getBoolean("text_apps_customized", false)
         selectedTextApps.clear()
         selectedTextApps.addAll(prefs.getStringSet("text_enabled_apps", emptySet()) ?: emptySet())
-
         if (speakTextEnabled && selectedTextApps.isEmpty() && !textAppsCustomized) {
             autoFillDefaultTextApps()
         }
 
-        switchSpeakMessageText.isChecked = speakTextEnabled
-
-        when (prefs.getString("text_contacts_mode", "selected_contacts")) {
-            "all_senders" -> rgTextContactsScope.check(R.id.rbTextContactsAll)
-            else -> rgTextContactsScope.check(R.id.rbTextContactsSelected)
+        allSendersTextApps.clear()
+        if (prefs.contains("text_all_senders_apps")) {
+            allSendersTextApps.addAll(
+                prefs.getStringSet("text_all_senders_apps", emptySet()) ?: emptySet()
+            )
+        } else if (prefs.getString("text_contacts_mode", "selected_contacts") == "all_senders") {
+            allSendersTextApps.addAll(selectedTextApps)
         }
+
+        switchSpeakMessageText.isChecked = speakTextEnabled
 
         when (prefs.getString("text_audio_condition", "both")) {
             "headphones_only" -> rgTextAudioCondition.check(R.id.rbTextAudioHeadphones)
@@ -84,20 +90,16 @@ class MessageFiltersActivity : AppCompatActivity() {
             prefs.getString("stop_words", "печатает, набирает, реакци, промокод, акция")
         )
 
+        renderPerAppRules()
         updateBodyOptionsState(speakTextEnabled)
-        updateSelectAppsButtonTitle()
         updateContactsButtonTitle()
 
         switchSpeakMessageText.setOnCheckedChangeListener { _, isChecked ->
             if (isChecked && selectedTextApps.isEmpty() && !textAppsCustomized) {
                 autoFillDefaultTextApps()
-                updateSelectAppsButtonTitle()
+                renderPerAppRules()
             }
             updateBodyOptionsState(isChecked)
-        }
-
-        btnSelectTextApps.setOnClickListener {
-            showTextAppsPickerDialog()
         }
 
         btnOpenContactsFromFilters.setOnClickListener {
@@ -109,7 +111,10 @@ class MessageFiltersActivity : AppCompatActivity() {
                 autoFillDefaultTextApps()
             }
 
-            val contactsMode = if (rgTextContactsScope.checkedRadioButtonId == R.id.rbTextContactsAll) {
+            val finalAllSenders = allSendersTextApps.intersect(selectedTextApps)
+            val legacyContactsMode = if (
+                selectedTextApps.isNotEmpty() && finalAllSenders.containsAll(selectedTextApps)
+            ) {
                 "all_senders"
             } else {
                 "selected_contacts"
@@ -130,8 +135,9 @@ class MessageFiltersActivity : AppCompatActivity() {
             prefs.edit()
                 .putBoolean("speak_message_text", switchSpeakMessageText.isChecked)
                 .putStringSet("text_enabled_apps", selectedTextApps.toSet())
+                .putStringSet("text_all_senders_apps", finalAllSenders.toSet())
                 .putBoolean("text_apps_customized", textAppsCustomized)
-                .putString("text_contacts_mode", contactsMode)
+                .putString("text_contacts_mode", legacyContactsMode)
                 .putString("text_audio_condition", audioCondition)
                 .putInt("max_message_length", maxLength)
                 .putBoolean("clean_links_emoji", switchCleanLinksEmoji.isChecked)
@@ -147,6 +153,134 @@ class MessageFiltersActivity : AppCompatActivity() {
     override fun onResume() {
         super.onResume()
         updateContactsButtonTitle()
+    }
+
+    private fun renderPerAppRules() {
+        layoutTextPerAppRules.removeAllViews()
+        val enabledApps = prefs.getStringSet("enabled_apps", emptySet()) ?: emptySet()
+        if (enabledApps.isEmpty()) {
+            val emptyHint = TextView(this).apply {
+                text = "Сначала отметьте нужные программы в разделе «Приложения»."
+                textSize = 12f
+                setTextColor(ContextCompat.getColor(this@MessageFiltersActivity, R.color.vn_text_secondary))
+                setPadding(0, dp(4), 0, dp(4))
+            }
+            layoutTextPerAppRules.addView(emptyHint)
+            return
+        }
+
+        val items = enabledApps.map { pkg ->
+            val label = try {
+                val appInfo = packageManager.getApplicationInfo(pkg, 0)
+                packageManager.getApplicationLabel(appInfo).toString()
+            } catch (_: Exception) {
+                pkg
+            }
+            pkg to label
+        }.sortedBy { it.second.lowercase() }
+
+        for ((pkg, label) in items) {
+            val card = MaterialCardView(this).apply {
+                layoutParams = LinearLayout.LayoutParams(
+                    LinearLayout.LayoutParams.MATCH_PARENT,
+                    LinearLayout.LayoutParams.WRAP_CONTENT
+                ).apply {
+                    bottomMargin = dp(8)
+                }
+                radius = dp(14).toFloat()
+                cardElevation = 0f
+                strokeWidth = dp(1)
+                strokeColor = ContextCompat.getColor(this@MessageFiltersActivity, R.color.vn_border_hairline)
+                setCardBackgroundColor(
+                    ContextCompat.getColor(this@MessageFiltersActivity, R.color.vn_bg_subtle)
+                )
+            }
+
+            val box = LinearLayout(this).apply {
+                orientation = LinearLayout.VERTICAL
+                setPadding(dp(12), dp(8), dp(12), dp(8))
+            }
+
+            val isChecked = selectedTextApps.contains(pkg)
+            val isAllSenders = allSendersTextApps.contains(pkg)
+
+            val switchApp = MaterialSwitch(this).apply {
+                text = label
+                textSize = 14f
+                setTypeface(null, Typeface.BOLD)
+                setTextColor(ContextCompat.getColor(this@MessageFiltersActivity, R.color.vn_text_primary))
+                this.isChecked = isChecked
+            }
+            box.addView(switchApp)
+
+            if (isLikelyBankPackage(pkg)) {
+                val bankHint = TextView(this).apply {
+                    text = "Банк · лучше не включать чтение сумм и кодов"
+                    textSize = 11f
+                    setTextColor(ContextCompat.getColor(this@MessageFiltersActivity, R.color.vn_warning))
+                }
+                box.addView(bankHint)
+            }
+
+            val scopeGroup = RadioGroup(this).apply {
+                orientation = RadioGroup.HORIZONTAL
+                layoutParams = LinearLayout.LayoutParams(
+                    LinearLayout.LayoutParams.MATCH_PARENT,
+                    LinearLayout.LayoutParams.WRAP_CONTENT
+                ).apply {
+                    topMargin = dp(4)
+                }
+                visibility = if (isChecked) View.VISIBLE else View.GONE
+            }
+
+            val rbSelected = MaterialRadioButton(this).apply {
+                id = View.generateViewId()
+                text = "Только выбранные"
+                textSize = 12f
+                layoutParams = LinearLayout.LayoutParams(
+                    0,
+                    LinearLayout.LayoutParams.WRAP_CONTENT,
+                    1f
+                )
+            }
+
+            val rbAll = MaterialRadioButton(this).apply {
+                id = View.generateViewId()
+                text = "От всех"
+                textSize = 12f
+                layoutParams = LinearLayout.LayoutParams(
+                    0,
+                    LinearLayout.LayoutParams.WRAP_CONTENT,
+                    1f
+                )
+            }
+
+            scopeGroup.addView(rbSelected)
+            scopeGroup.addView(rbAll)
+            scopeGroup.check(if (isAllSenders) rbAll.id else rbSelected.id)
+
+            switchApp.setOnCheckedChangeListener { _, checked ->
+                textAppsCustomized = true
+                if (checked) {
+                    selectedTextApps.add(pkg)
+                } else {
+                    selectedTextApps.remove(pkg)
+                }
+                scopeGroup.visibility = if (checked) View.VISIBLE else View.GONE
+            }
+
+            scopeGroup.setOnCheckedChangeListener { _, checkedId ->
+                if (checkedId == rbAll.id) {
+                    allSendersTextApps.add(pkg)
+                } else {
+                    allSendersTextApps.remove(pkg)
+                }
+            }
+
+            box.addView(scopeGroup)
+            card.addView(box)
+            layoutTextPerAppRules.addView(card)
+        }
     }
 
     private fun updateContactsButtonTitle() {
@@ -181,54 +315,6 @@ class MessageFiltersActivity : AppCompatActivity() {
         layoutBodyOptions.visibility = if (enabled) View.VISIBLE else View.GONE
     }
 
-    private fun updateSelectAppsButtonTitle() {
-        btnSelectTextApps.text = if (selectedTextApps.isEmpty()) {
-            "Выбрать приложения для чтения текста"
-        } else {
-            "Приложения для чтения текста (${selectedTextApps.size})"
-        }
-    }
-
-    private fun showTextAppsPickerDialog() {
-        val enabledApps = prefs.getStringSet("enabled_apps", emptySet()) ?: emptySet()
-        if (enabledApps.isEmpty()) {
-            Toast.makeText(
-                this,
-                "Сначала отметьте нужные программы в разделе «Приложения»",
-                Toast.LENGTH_LONG
-            ).show()
-            return
-        }
-
-        val items = enabledApps.map { pkg ->
-            try {
-                val appInfo = packageManager.getApplicationInfo(pkg, 0)
-                val label = packageManager.getApplicationLabel(appInfo).toString()
-                pkg to label
-            } catch (_: Exception) {
-                pkg to pkg
-            }
-        }.sortedBy { it.second.lowercase() }
-
-        val labels = items.map { it.second }.toTypedArray()
-        val checked = BooleanArray(items.size) { index ->
-            selectedTextApps.contains(items[index].first)
-        }
-
-        AlertDialog.Builder(this)
-            .setTitle("Где читать текст сообщений?")
-            .setMultiChoiceItems(labels, checked) { _, which, isChecked ->
-                checked[which] = isChecked
-            }
-            .setPositiveButton("Готово") { _, _ ->
-                textAppsCustomized = true
-                selectedTextApps.clear()
-                items.forEachIndexed { index, pair ->
-                    if (checked[index]) selectedTextApps.add(pair.first)
-                }
-                updateSelectAppsButtonTitle()
-            }
-            .setNegativeButton("Отмена", null)
-            .show()
-    }
+    private fun dp(value: Int): Int =
+        (value * resources.displayMetrics.density).toInt()
 }

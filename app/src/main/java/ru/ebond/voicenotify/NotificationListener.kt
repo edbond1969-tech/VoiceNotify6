@@ -79,14 +79,14 @@ class NotificationListener : NotificationListenerService() {
         if ((notification.flags and Notification.FLAG_ONGOING_EVENT) != 0) return
         if ((notification.flags and Notification.FLAG_GROUP_SUMMARY) != 0) return
 
-        val prefs = getSharedPreferences("VoiceNotifyPrefs", Context.MODE_PRIVATE)
-        if (!prefs.getBoolean("keep_alive_active", true)) return
+        if (!VoiceNotifyState.isMasterEnabled(this)) return
 
-        if (!isTrialOrProActive(this, prefs)) {
+        if (!TrialManager.isAccessAllowed(this)) {
             Log.d("VoiceNotify", "3-дневный триал завершён: без оплаты не озвучиваем")
             return
         }
 
+        val prefs = getSharedPreferences("VoiceNotifyPrefs", Context.MODE_PRIVATE)
         val enabledApps = prefs.getStringSet("enabled_apps", emptySet()) ?: emptySet()
         if (!enabledApps.contains(pkg)) return
 
@@ -145,8 +145,14 @@ class NotificationListener : NotificationListenerService() {
                 !isLikelyBankPackage(pkg)
             }
 
+            val hasPerAppAllSet = prefs.contains("text_all_senders_apps")
+            val textAllSendersApps = prefs.getStringSet("text_all_senders_apps", emptySet()) ?: emptySet()
             val contactsScope = prefs.getString("text_contacts_mode", "selected_contacts") ?: "selected_contacts"
-            val allowContactForBody = contactsScope == "all_senders" || matchedContactKey != null
+            val allowContactForBody = if (hasPerAppAllSet) {
+                textAllSendersApps.contains(pkg) || matchedContactKey != null
+            } else {
+                contactsScope == "all_senders" || textAllSendersApps.contains(pkg) || matchedContactKey != null
+            }
 
             val textAudioCondition = prefs.getString("text_audio_condition", "both") ?: "both"
             val headphonesNow = hasAnyHeadphonesConnected(this)
@@ -263,8 +269,19 @@ class NotificationListener : NotificationListenerService() {
         return extras.getCharSequence(Notification.EXTRA_TEXT)?.toString()?.trim().orEmpty()
     }
 
+    private fun normalizeMediaMarkers(rawBody: String): String {
+        val trimmed = rawBody.trim()
+        return when {
+            trimmed.startsWith("🎤") ||
+                    trimmed.equals("Voice message", ignoreCase = true) -> "Голосовое сообщение"
+            trimmed.startsWith("📷") -> "Фото"
+            trimmed.startsWith("🎥") -> "Видео"
+            else -> trimmed
+        }
+    }
+
     private fun sanitizeMessageBody(prefs: SharedPreferences, rawBody: String): String {
-        var cleaned = rawBody.trim()
+        var cleaned = normalizeMediaMarkers(rawBody)
         if (cleaned.isEmpty()) return ""
 
         if (prefs.getBoolean("clean_links_emoji", true)) {
@@ -278,10 +295,12 @@ class NotificationListener : NotificationListenerService() {
         }
 
         cleaned = cleaned.replace(Regex("\\s+"), " ").trim()
+
         val maxLen = prefs.getInt("max_message_length", 120).coerceIn(40, 300)
         if (cleaned.length > maxLen) {
             cleaned = cleaned.take(maxLen).trimEnd() + "…"
         }
+
         return cleaned
     }
 
@@ -367,17 +386,6 @@ class NotificationListener : NotificationListenerService() {
         return mode == AudioManager.MODE_IN_CALL ||
                 mode == AudioManager.MODE_IN_COMMUNICATION ||
                 mode == AudioManager.MODE_RINGTONE
-    }
-
-    private fun isTrialOrProActive(context: Context, prefs: SharedPreferences): Boolean {
-        if (prefs.getBoolean("is_pro", false) || TrialManager.isPro(context)) return true
-        var firstLaunch = prefs.getLong("first_launch_time", 0L)
-        if (firstLaunch == 0L) {
-            firstLaunch = System.currentTimeMillis()
-            prefs.edit().putLong("first_launch_time", firstLaunch).apply()
-        }
-        val daysPassed = (System.currentTimeMillis() - firstLaunch) / (1000L * 60L * 60L * 24L)
-        return daysPassed < 3L
     }
 
     private fun hasAnyHeadphonesConnected(context: Context): Boolean {

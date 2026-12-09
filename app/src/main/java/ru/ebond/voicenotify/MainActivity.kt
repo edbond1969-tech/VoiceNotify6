@@ -95,7 +95,13 @@ class MainActivity : AppCompatActivity() {
                 ).show()
                 return@setOnClickListener
             }
-            (application as VoiceNotifyApp).speakAppName("Телеграм. Так звучит входящее уведомление")
+            val prefs = getSharedPreferences("VoiceNotifyPrefs", Context.MODE_PRIVATE)
+            val app = application as VoiceNotifyApp
+            if (prefs.getBoolean("speak_message_text", false)) {
+                app.speakNotification("Телеграм, Анна", "Привет, во сколько встречаемся?")
+            } else {
+                app.speakAppName("Телеграм. Так звучит входящее уведомление")
+            }
         }
 
         // Быстрая кнопка паузы (синхронизирована с плиткой и виджетом)
@@ -178,8 +184,13 @@ class MainActivity : AppCompatActivity() {
         val prefs = getSharedPreferences("VoiceNotifyPrefs", Context.MODE_PRIVATE)
         val speakText = prefs.getBoolean("speak_message_text", false)
         findViewById<TextView>(R.id.tvFiltersTileSubtitle)?.text = if (speakText) {
-            val count = (prefs.getStringSet("text_enabled_apps", emptySet()) ?: emptySet()).size
-            "Текст включён ($count прил.) · стоп-слова"
+            val textApps = prefs.getStringSet("text_enabled_apps", emptySet()) ?: emptySet()
+            val customized = prefs.getBoolean("text_apps_customized", false)
+            if (textApps.isNotEmpty() || customized) {
+                "Текст включён (${textApps.size} прил.) · стоп-слова"
+            } else {
+                "Текст включён (все кроме банков)"
+            }
         } else {
             "Чтение текста и стоп-слова"
         }

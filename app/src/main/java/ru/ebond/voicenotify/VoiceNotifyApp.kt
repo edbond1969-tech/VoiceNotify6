@@ -22,8 +22,10 @@ class VoiceNotifyApp : Application(), TextToSpeech.OnInitListener {
 
     private val mainHandler = Handler(Looper.getMainLooper())
     private var tts: TextToSpeech? = null
+
     @Volatile
     private var isTtsReady = false
+
     @Volatile
     private var isInitializing = false
 
@@ -52,11 +54,13 @@ class VoiceNotifyApp : Application(), TextToSpeech.OnInitListener {
         if (isInitializing) return
         isInitializing = true
         isTtsReady = false
+
         try {
             tts?.stop()
             tts?.shutdown()
         } catch (_: Exception) {
         }
+
         try {
             tts = TextToSpeech(this, this)
         } catch (e: Exception) {
@@ -96,6 +100,7 @@ class VoiceNotifyApp : Application(), TextToSpeech.OnInitListener {
             if (langRes == TextToSpeech.LANG_MISSING_DATA || langRes == TextToSpeech.LANG_NOT_SUPPORTED) {
                 engine.language = Locale.getDefault()
             }
+
             applyAudioAttributes(engine)
             attachProgressListener(engine)
             isTtsReady = true
@@ -175,8 +180,10 @@ class VoiceNotifyApp : Application(), TextToSpeech.OnInitListener {
                 if (cleanHeader.isNotEmpty()) {
                     speakInternal(PendingPhrase(text = "", silenceMs = 500L))
                 }
-                speakInternal(PendingPhrase(text = "Текст сообщения"))
-                speakInternal(PendingPhrase(text = "", silenceMs = 350L))
+                if (!isMediaPlaceholder(cleanBody)) {
+                    speakInternal(PendingPhrase(text = "Текст сообщения"))
+                    speakInternal(PendingPhrase(text = "", silenceMs = 350L))
+                }
                 speakInternal(PendingPhrase(text = cleanBody))
             }
         }
@@ -186,6 +193,27 @@ class VoiceNotifyApp : Application(), TextToSpeech.OnInitListener {
         } else {
             mainHandler.post(task)
         }
+    }
+
+    private fun isMediaPlaceholder(text: String): Boolean {
+        val lower = text.trim().lowercase()
+        val markers = listOf(
+            "голосовое сообщение",
+            "голосовая заметка",
+            "аудиосообщение",
+            "аудиозапись",
+            "видеосообщение",
+            "видеокружок",
+            "стикер",
+            "фотография",
+            "фото",
+            "изображение",
+            "картинка",
+            "voice message",
+            "video message",
+            "sticker"
+        )
+        return markers.any { lower == it || lower.startsWith("$it ") || lower.startsWith("$it,") }
     }
 
     fun stopSpeaking() {
