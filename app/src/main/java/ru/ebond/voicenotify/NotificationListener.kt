@@ -110,9 +110,27 @@ class NotificationListener : NotificationListenerService() {
         val rawSender = extractSenderName(extras)
         val rawBody = extractMessageBody(extras)
 
-        val stopWordsRaw = prefs.getString("stop_words", "печатает, набирает, реакци, промокод, акция") ?: ""
+        val stopWordsRaw =
+            prefs.getString("stop_words", "печатает, набирает, реакци, промокод, акция") ?: ""
         if (matchesStopWords(stopWordsRaw, "$rawSender $rawBody")) {
             Log.d("VoiceNotify", "Пропуск по фильтру стоп-слов")
+            return
+        }
+
+        val appName = resolveSpokenAppName(prefs, pkg)
+        val cleanSender = cleanSenderName(rawSender)
+        val enabledContacts = prefs.getStringSet("enabled_contacts", emptySet()) ?: emptySet()
+        val matchedContactKey =
+            if (cleanSender.isNotEmpty() && !cleanSender.equals(appName, ignoreCase = true)) {
+                findMatchingContactKey(enabledContacts, cleanSender)
+            } else {
+                null
+            }
+
+        val appSelectedContactsOnly =
+            prefs.getStringSet("app_selected_contacts_only_apps", emptySet()) ?: emptySet()
+        if (appSelectedContactsOnly.contains(pkg) && matchedContactKey == null) {
+            Log.d("VoiceNotify", "Пропуск $pkg: озвучиваются только выбранные контакты")
             return
         }
 
@@ -124,34 +142,24 @@ class NotificationListener : NotificationListenerService() {
         }
         lastSpokenTimestamps[dedupKey] = now
 
-        val appName = resolveSpokenAppName(prefs, pkg)
-        val cleanSender = cleanSenderName(rawSender)
-        val enabledContacts = prefs.getStringSet("enabled_contacts", emptySet()) ?: emptySet()
-        val matchedContactKey = if (cleanSender.isNotEmpty() && !cleanSender.equals(appName, ignoreCase = true)) {
-            findMatchingContactKey(enabledContacts, cleanSender)
-        } else {
-            null
-        }
-
         val headerPhrase = buildSpokenPhraseWithContact(prefs, cleanSender, matchedContactKey, appName)
 
         var bodyToSpeak: String? = null
         if (prefs.getBoolean("speak_message_text", false)) {
             val textApps = prefs.getStringSet("text_enabled_apps", emptySet()) ?: emptySet()
-            val customized = prefs.getBoolean("text_apps_customized", false)
-            val allowAppForBody = if (textApps.isNotEmpty() || customized) {
-                textApps.contains(pkg)
-            } else {
-                !isLikelyBankPackage(pkg)
-            }
+            val allowAppForBody = textApps.contains(pkg)
 
             val hasPerAppAllSet = prefs.contains("text_all_senders_apps")
-            val textAllSendersApps = prefs.getStringSet("text_all_senders_apps", emptySet()) ?: emptySet()
-            val contactsScope = prefs.getString("text_contacts_mode", "selected_contacts") ?: "selected_contacts"
+            val textAllSendersApps =
+                prefs.getStringSet("text_all_senders_apps", emptySet()) ?: emptySet()
+            val contactsScope =
+                prefs.getString("text_contacts_mode", "selected_contacts") ?: "selected_contacts"
             val allowContactForBody = if (hasPerAppAllSet) {
                 textAllSendersApps.contains(pkg) || matchedContactKey != null
             } else {
-                contactsScope == "all_senders" || textAllSendersApps.contains(pkg) || matchedContactKey != null
+                contactsScope == "all_senders" ||
+                        textAllSendersApps.contains(pkg) ||
+                        matchedContactKey != null
             }
 
             val textAudioCondition = prefs.getString("text_audio_condition", "both") ?: "both"
@@ -190,17 +198,13 @@ class NotificationListener : NotificationListenerService() {
             return
         }
 
-        (application as VoiceNotifyApp).speakNotification(headerPhrase, bodyToSpeak, delayMs = 550L)
-    }
-
-    private fun isLikelyBankPackage(pkg: String): Boolean {
-        val lower = pkg.lowercase()
-        val bankTokens = listOf(
-            "sberbank", "tinkoff", "alfabank", "vtb", "raiffeisen",
-            "gazprombank", "pochtabank", "sovcombank", "rosbank",
-            "rshb", "openbank", "uralsib", "qiwi", "yoomoney", "mirpay"
+        val waitForSystemSound = prefs.getBoolean("wait_for_system_sound", true)
+        val preSpeechDelayMs = if (waitForSystemSound) 1450L else 450L
+        (application as VoiceNotifyApp).speakNotification(
+            headerPhrase,
+            bodyToSpeak,
+            delayMs = preSpeechDelayMs
         )
-        return bankTokens.any { lower.contains(it) }
     }
 
     private fun resolveSpokenAppName(prefs: SharedPreferences, pkg: String): String {
@@ -229,8 +233,8 @@ class NotificationListener : NotificationListenerService() {
                     val personName = person?.name?.toString()?.trim()
                     if (!personName.isNullOrEmpty()) return personName
                 }
-                val senderStr = lastBundle.getCharSequence("sender")?.toString()?.trim()
-                if (!senderStr.isNullOrEmpty()) return senderStr
+                val senderLegacy = lastBundle.getCharSequence("sender")?.toString()?.trim()
+                if (!senderLegacy.isNullOrEmpty()) return senderLegacy
             }
         }
 
@@ -394,7 +398,8 @@ class NotificationListener : NotificationListenerService() {
         return outputs.any {
             it.type == AudioDeviceInfo.TYPE_BLUETOOTH_A2DP ||
                     it.type == AudioDeviceInfo.TYPE_BLUETOOTH_SCO ||
-                    (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S && it.type == AudioDeviceInfo.TYPE_BLE_HEADSET) ||
+                    (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S &&
+                            it.type == AudioDeviceInfo.TYPE_BLE_HEADSET) ||
                     it.type == AudioDeviceInfo.TYPE_WIRED_HEADSET ||
                     it.type == AudioDeviceInfo.TYPE_WIRED_HEADPHONES ||
                     it.type == AudioDeviceInfo.TYPE_USB_HEADSET
@@ -409,7 +414,8 @@ class NotificationListener : NotificationListenerService() {
         val hasBluetooth = outputs.any {
             it.type == AudioDeviceInfo.TYPE_BLUETOOTH_A2DP ||
                     it.type == AudioDeviceInfo.TYPE_BLUETOOTH_SCO ||
-                    (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S && it.type == AudioDeviceInfo.TYPE_BLE_HEADSET)
+                    (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S &&
+                            it.type == AudioDeviceInfo.TYPE_BLE_HEADSET)
         }
         val hasWired = outputs.any {
             it.type == AudioDeviceInfo.TYPE_WIRED_HEADSET ||

@@ -24,6 +24,7 @@ class AudioQuietActivity : AppCompatActivity() {
         val rgAudioOutput = findViewById<RadioGroup>(R.id.rgAudioOutput)
         val rgCallBehavior = findViewById<RadioGroup>(R.id.rgCallBehavior)
         val switchSkipScreenOn = findViewById<MaterialSwitch>(R.id.switchSkipScreenOn)
+        val switchWaitSystemSound = findViewById<MaterialSwitch>(R.id.switchWaitSystemSound)
         val rgAudioStream = findViewById<RadioGroup>(R.id.rgAudioStream)
         val switchQuietHours = findViewById<MaterialSwitch>(R.id.switchQuietHours)
         val btnQuietStart = findViewById<Button>(R.id.btnQuietStart)
@@ -42,6 +43,7 @@ class AudioQuietActivity : AppCompatActivity() {
         }
 
         switchSkipScreenOn.isChecked = prefs.getBoolean("skip_when_screen_on", false)
+        switchWaitSystemSound.isChecked = prefs.getBoolean("wait_for_system_sound", true)
 
         when (prefs.getString("tts_audio_stream", "notification")) {
             "music" -> rgAudioStream.check(R.id.rbStreamMusic)
@@ -79,10 +81,12 @@ class AudioQuietActivity : AppCompatActivity() {
                 R.id.rbAudioBluetooth -> "bluetooth_only"
                 else -> "all"
             }
+
             val callBehavior = when (rgCallBehavior.checkedRadioButtonId) {
                 R.id.rbCallDelay -> "delay_after_call"
                 else -> "skip"
             }
+
             val audioStream = when (rgAudioStream.checkedRadioButtonId) {
                 R.id.rbStreamMusic -> "music"
                 R.id.rbStreamAlarm -> "alarm"
@@ -93,6 +97,7 @@ class AudioQuietActivity : AppCompatActivity() {
                 .putString("audio_route_rule", audioRule)
                 .putString("call_behavior", callBehavior)
                 .putBoolean("skip_when_screen_on", switchSkipScreenOn.isChecked)
+                .putBoolean("wait_for_system_sound", switchWaitSystemSound.isChecked)
                 .putString("tts_audio_stream", audioStream)
                 .putBoolean("quiet_enabled", switchQuietHours.isChecked)
                 .putInt("quiet_start_min", quietStartMin)

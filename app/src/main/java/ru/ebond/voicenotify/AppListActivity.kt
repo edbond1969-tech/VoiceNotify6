@@ -29,51 +29,58 @@ class AppListActivity : AppCompatActivity() {
 
         prefs = getSharedPreferences("VoiceNotifyPrefs", Context.MODE_PRIVATE)
         val savedApps = prefs.getStringSet("enabled_apps", emptySet()) ?: emptySet()
+        val savedContactsOnlyApps =
+            prefs.getStringSet("app_selected_contacts_only_apps", emptySet()) ?: emptySet()
 
         val packages = packageManager.getInstalledPackages(0)
         for (pkg in packages) {
             if (pkg.packageName == packageName) continue
-
             val appInfo = pkg.applicationInfo ?: continue
 
-            // ФИЛЬТР СИСТЕМНЫХ ПРИЛОЖЕНИЙ
-            // Если приложение системное и его не обновляли — пропускаем
             val isSystemApp = (appInfo.flags and ApplicationInfo.FLAG_SYSTEM) != 0
             val isUpdatedSystemApp = (appInfo.flags and ApplicationInfo.FLAG_UPDATED_SYSTEM_APP) != 0
-
             if (isSystemApp && !isUpdatedSystemApp) {
-                continue // Пропускаем чисто системные приложения
+                continue
             }
 
-            // Берем только те приложения, у которых есть иконка
             if (packageManager.getApplicationIcon(appInfo) != null) {
                 val appName = packageManager.getApplicationLabel(appInfo).toString()
                 val isChecked = savedApps.contains(pkg.packageName)
-                appList.add(AppInfo(pkg.packageName, appName, isChecked))
+                val contactsOnly = savedContactsOnlyApps.contains(pkg.packageName)
+                appList.add(AppInfo(pkg.packageName, appName, isChecked, contactsOnly))
             }
         }
 
-        appList.sortBy { it.appName }
+        // Сначала уже выбранные приложения (по алфавиту), затем остальные (по алфавиту)
+        appList.sortWith(
+            compareByDescending<AppInfo> { it.isChecked }
+                .thenBy { it.appName.lowercase() }
+        )
 
         val recyclerView = findViewById<RecyclerView>(R.id.recyclerView)
         recyclerView.layoutManager = LinearLayoutManager(this)
-
         adapter = AppListAdapter(
             context = this,
             appList = appList,
             onCheckedChange = { packageName, isChecked ->
-                val currentSet = prefs.getStringSet("enabled_apps", emptySet())?.toMutableSet() ?: mutableSetOf()
+                val currentSet =
+                    prefs.getStringSet("enabled_apps", emptySet())?.toMutableSet() ?: mutableSetOf()
                 if (isChecked) currentSet.add(packageName) else currentSet.remove(packageName)
-                prefs.edit().putStringSet("enabled_apps", currentSet).apply()
+                prefs.edit().putStringSet("enabled_apps", currentSet.toSet()).apply()
+            },
+            onScopeChange = { packageName, onlySelected ->
+                val scopeSet =
+                    prefs.getStringSet("app_selected_contacts_only_apps", emptySet())?.toMutableSet()
+                        ?: mutableSetOf()
+                if (onlySelected) scopeSet.add(packageName) else scopeSet.remove(packageName)
+                prefs.edit().putStringSet("app_selected_contacts_only_apps", scopeSet.toSet()).apply()
             },
             onLongClick = { appInfo ->
                 showRenameDialog(appInfo)
             }
         )
-
         recyclerView.adapter = adapter
 
-        // Логика поиска
         val etSearch = findViewById<TextInputEditText>(R.id.etSearch)
         etSearch.addTextChangedListener(object : TextWatcher {
             override fun beforeTextChanged(s: CharSequence?, start: Int, count: Int, after: Int) {}
@@ -83,7 +90,6 @@ class AppListActivity : AppCompatActivity() {
             }
         })
 
-        // Кнопка "Готово" - возвращает на главный экран
         findViewById<MaterialButton>(R.id.btn_done).setOnClickListener {
             finish()
         }
@@ -99,7 +105,6 @@ class AppListActivity : AppCompatActivity() {
 
     private fun showRenameDialog(appInfo: AppInfo) {
         val currentCustomName = prefs.getString("custom_name_${appInfo.packageName}", "") ?: ""
-
         val input = EditText(this)
         input.setText(currentCustomName)
         input.hint = "Оригинал: ${appInfo.appName}"

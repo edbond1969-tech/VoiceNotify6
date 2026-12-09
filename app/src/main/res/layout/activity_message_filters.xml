@@ -1,275 +1,293 @@
 <?xml version="1.0" encoding="utf-8"?>
-<ScrollView xmlns:android="http://schemas.android.com/apk/res/android"
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:app="http://schemas.android.com/apk/res-auto"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
     android:background="@color/vn_bg_canvas"
-    android:fillViewport="true"
-    android:fitsSystemWindows="true">
+    android:fitsSystemWindows="true"
+    android:orientation="vertical">
 
-    <LinearLayout
+    <ScrollView
         android:layout_width="match_parent"
-        android:layout_height="wrap_content"
-        android:orientation="vertical"
-        android:paddingHorizontal="20dp"
-        android:paddingTop="20dp"
-        android:paddingBottom="32dp">
+        android:layout_height="0dp"
+        android:layout_weight="1"
+        android:fillViewport="true">
 
-        <TextView
+        <LinearLayout
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:text="Текст и фильтры"
-            android:textColor="@color/vn_text_primary"
-            android:textSize="22sp"
-            android:textStyle="bold" />
+            android:orientation="vertical"
+            android:paddingHorizontal="20dp"
+            android:paddingTop="20dp"
+            android:paddingBottom="24dp">
 
-        <TextView
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:layout_marginTop="4dp"
-            android:text="Автоматическое чтение текста сообщений (по желанию) и стоп-слова"
-            android:textColor="@color/vn_text_muted"
-            android:textSize="13sp" />
-
-        <!-- Message Body Card -->
-        <com.google.android.material.card.MaterialCardView
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:layout_marginTop="18dp"
-            app:cardBackgroundColor="@color/vn_bg_surface"
-            app:cardCornerRadius="20dp"
-            app:cardElevation="0dp"
-            app:strokeColor="@color/vn_border_hairline"
-            app:strokeWidth="1dp">
-
-            <LinearLayout
+            <TextView
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:orientation="vertical"
-                android:padding="18dp">
+                android:text="Текст и фильтры"
+                android:textColor="@color/vn_text_primary"
+                android:textSize="22sp"
+                android:textStyle="bold" />
 
-                <com.google.android.material.materialswitch.MaterialSwitch
-                    android:id="@+id/switchSpeakMessageText"
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:text="Озвучивать текст сообщений"
-                    android:textColor="@color/vn_text_primary"
-                    android:textSize="15sp"
-                    android:textStyle="bold" />
+            <TextView
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="4dp"
+                android:text="Автоматическое чтение текста сообщений (по желанию) и стоп-слова"
+                android:textColor="@color/vn_text_muted"
+                android:textSize="13sp" />
 
-                <TextView
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:layout_marginTop="4dp"
-                    android:text="Выключено по умолчанию. Банковские приложения и СМС-коды лучше оставлять отключёнными."
-                    android:textColor="@color/vn_text_secondary"
-                    android:textSize="12sp" />
+            <!-- Message Body Card -->
+            <com.google.android.material.card.MaterialCardView
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="18dp"
+                app:cardBackgroundColor="@color/vn_bg_surface"
+                app:cardCornerRadius="20dp"
+                app:cardElevation="0dp"
+                app:strokeColor="@color/vn_border_hairline"
+                app:strokeWidth="1dp">
 
                 <LinearLayout
-                    android:id="@+id/layoutBodyOptions"
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
-                    android:layout_marginTop="14dp"
-                    android:orientation="vertical">
+                    android:orientation="vertical"
+                    android:padding="18dp">
 
-                    <TextView
-                        android:layout_width="wrap_content"
+                    <com.google.android.material.materialswitch.MaterialSwitch
+                        android:id="@+id/switchSpeakMessageText"
+                        android:layout_width="match_parent"
                         android:layout_height="wrap_content"
-                        android:text="Где и от кого читать текст"
+                        android:text="Озвучивать текст сообщений"
                         android:textColor="@color/vn_text_primary"
-                        android:textSize="14sp"
+                        android:textSize="15sp"
                         android:textStyle="bold" />
 
                     <TextView
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"
-                        android:layout_marginTop="2dp"
-                        android:text="Для каждого приложения выберите: от выбранных контактов или от всех отправителей"
+                        android:layout_marginTop="4dp"
+                        android:text="Выключено по умолчанию. Банковские приложения и СМС-коды лучше оставлять отключёнными."
                         android:textColor="@color/vn_text_secondary"
                         android:textSize="12sp" />
 
                     <LinearLayout
-                        android:id="@+id/layoutTextPerAppRules"
+                        android:id="@+id/layoutBodyOptions"
                         android:layout_width="match_parent"
-                        android:layout_height="wrap_content"
-                        android:layout_marginTop="8dp"
-                        android:orientation="vertical" />
-
-                    <com.google.android.material.button.MaterialButton
-                        android:id="@+id/btnOpenContactsFromFilters"
-                        style="@style/Widget.Material3.Button.TextButton"
-                        android:layout_width="wrap_content"
-                        android:layout_height="36dp"
-                        android:layout_marginTop="4dp"
-                        android:paddingHorizontal="0dp"
-                        android:text="Выбранные контакты: 0 (настроить) →"
-                        android:textAllCaps="false"
-                        android:textColor="@color/vn_accent"
-                        android:textSize="12sp" />
-
-                    <TextView
-                        android:layout_width="wrap_content"
-                        android:layout_height="wrap_content"
-                        android:layout_marginTop="12dp"
-                        android:text="Когда читать текст сообщений"
-                        android:textColor="@color/vn_text_primary"
-                        android:textSize="14sp"
-                        android:textStyle="bold" />
-
-                    <RadioGroup
-                        android:id="@+id/rgTextAudioCondition"
-                        android:layout_width="match_parent"
-                        android:layout_height="wrap_content"
-                        android:layout_marginTop="4dp">
-
-                        <com.google.android.material.radiobutton.MaterialRadioButton
-                            android:id="@+id/rbTextAudioBoth"
-                            android:layout_width="match_parent"
-                            android:layout_height="40dp"
-                            android:checked="true"
-                            android:text="Через динамик и в наушниках"
-                            android:textSize="13sp" />
-
-                        <com.google.android.material.radiobutton.MaterialRadioButton
-                            android:id="@+id/rbTextAudioHeadphones"
-                            android:layout_width="match_parent"
-                            android:layout_height="40dp"
-                            android:text="Только в наушниках (проводных или Bluetooth)"
-                            android:textSize="13sp" />
-
-                        <com.google.android.material.radiobutton.MaterialRadioButton
-                            android:id="@+id/rbTextAudioSpeaker"
-                            android:layout_width="match_parent"
-                            android:layout_height="40dp"
-                            android:text="Только через динамик (без наушников)"
-                            android:textSize="13sp" />
-                    </RadioGroup>
-
-                    <TextView
-                        android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
                         android:layout_marginTop="14dp"
-                        android:text="Ограничение длины текста"
-                        android:textColor="@color/vn_text_primary"
-                        android:textSize="14sp"
-                        android:textStyle="bold" />
+                        android:orientation="vertical">
 
-                    <RadioGroup
-                        android:id="@+id/rgMaxBodyLength"
-                        android:layout_width="match_parent"
-                        android:layout_height="wrap_content"
-                        android:layout_marginTop="6dp"
-                        android:orientation="horizontal">
+                        <TextView
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:text="Где и от кого читать текст"
+                            android:textColor="@color/vn_text_primary"
+                            android:textSize="14sp"
+                            android:textStyle="bold" />
 
-                        <com.google.android.material.radiobutton.MaterialRadioButton
-                            android:id="@+id/rbLen80"
-                            android:layout_width="0dp"
-                            android:layout_height="40dp"
-                            android:layout_weight="1"
-                            android:text="80 симв."
-                            android:textSize="13sp" />
+                        <TextView
+                            android:layout_width="match_parent"
+                            android:layout_height="wrap_content"
+                            android:layout_marginTop="2dp"
+                            android:text="Выберите нужные приложения вручную и укажите: от выбранных контактов или от всех отправителей"
+                            android:textColor="@color/vn_text_secondary"
+                            android:textSize="12sp" />
 
-                        <com.google.android.material.radiobutton.MaterialRadioButton
-                            android:id="@+id/rbLen120"
-                            android:layout_width="0dp"
-                            android:layout_height="40dp"
-                            android:layout_weight="1"
+                        <LinearLayout
+                            android:id="@+id/layoutTextPerAppRules"
+                            android:layout_width="match_parent"
+                            android:layout_height="wrap_content"
+                            android:layout_marginTop="8dp"
+                            android:orientation="vertical" />
+
+                        <com.google.android.material.button.MaterialButton
+                            android:id="@+id/btnOpenContactsFromFilters"
+                            style="@style/Widget.Material3.Button.TextButton"
+                            android:layout_width="wrap_content"
+                            android:layout_height="36dp"
+                            android:layout_marginTop="4dp"
+                            android:paddingHorizontal="0dp"
+                            android:text="Выбранные контакты: 0 (настроить) →"
+                            android:textAllCaps="false"
+                            android:textColor="@color/vn_accent"
+                            android:textSize="12sp" />
+
+                        <TextView
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:layout_marginTop="12dp"
+                            android:text="Когда читать текст сообщений"
+                            android:textColor="@color/vn_text_primary"
+                            android:textSize="14sp"
+                            android:textStyle="bold" />
+
+                        <RadioGroup
+                            android:id="@+id/rgTextAudioCondition"
+                            android:layout_width="match_parent"
+                            android:layout_height="wrap_content"
+                            android:layout_marginTop="4dp">
+
+                            <com.google.android.material.radiobutton.MaterialRadioButton
+                                android:id="@+id/rbTextAudioBoth"
+                                android:layout_width="match_parent"
+                                android:layout_height="40dp"
+                                android:checked="true"
+                                android:text="Через динамик и в наушниках"
+                                android:textSize="13sp" />
+
+                            <com.google.android.material.radiobutton.MaterialRadioButton
+                                android:id="@+id/rbTextAudioHeadphones"
+                                android:layout_width="match_parent"
+                                android:layout_height="40dp"
+                                android:text="Только в наушниках (проводных или Bluetooth)"
+                                android:textSize="13sp" />
+
+                            <com.google.android.material.radiobutton.MaterialRadioButton
+                                android:id="@+id/rbTextAudioSpeaker"
+                                android:layout_width="match_parent"
+                                android:layout_height="40dp"
+                                android:text="Только через динамик (без наушников)"
+                                android:textSize="13sp" />
+                        </RadioGroup>
+
+                        <TextView
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:layout_marginTop="14dp"
+                            android:text="Ограничение длины текста"
+                            android:textColor="@color/vn_text_primary"
+                            android:textSize="14sp"
+                            android:textStyle="bold" />
+
+                        <RadioGroup
+                            android:id="@+id/rgMaxBodyLength"
+                            android:layout_width="match_parent"
+                            android:layout_height="wrap_content"
+                            android:layout_marginTop="6dp"
+                            android:orientation="horizontal">
+
+                            <com.google.android.material.radiobutton.MaterialRadioButton
+                                android:id="@+id/rbLen80"
+                                android:layout_width="0dp"
+                                android:layout_height="40dp"
+                                android:layout_weight="1"
+                                android:text="80 симв."
+                                android:textSize="13sp" />
+
+                            <com.google.android.material.radiobutton.MaterialRadioButton
+                                android:id="@+id/rbLen120"
+                                android:layout_width="0dp"
+                                android:layout_height="40dp"
+                                android:layout_weight="1"
+                                android:checked="true"
+                                android:text="120 симв."
+                                android:textSize="13sp" />
+
+                            <com.google.android.material.radiobutton.MaterialRadioButton
+                                android:id="@+id/rbLen200"
+                                android:layout_width="0dp"
+                                android:layout_height="40dp"
+                                android:layout_weight="1"
+                                android:text="200 симв."
+                                android:textSize="13sp" />
+                        </RadioGroup>
+
+                        <com.google.android.material.materialswitch.MaterialSwitch
+                            android:id="@+id/switchCleanLinksEmoji"
+                            android:layout_width="match_parent"
+                            android:layout_height="wrap_content"
+                            android:layout_marginTop="8dp"
                             android:checked="true"
-                            android:text="120 симв."
+                            android:text="Заменять ссылки на «ссылка» и убирать эмодзи"
+                            android:textColor="@color/vn_text_primary"
                             android:textSize="13sp" />
 
-                        <com.google.android.material.radiobutton.MaterialRadioButton
-                            android:id="@+id/rbLen200"
-                            android:layout_width="0dp"
-                            android:layout_height="40dp"
-                            android:layout_weight="1"
-                            android:text="200 симв."
+                        <com.google.android.material.materialswitch.MaterialSwitch
+                            android:id="@+id/switchMaskDigitCodes"
+                            android:layout_width="match_parent"
+                            android:layout_height="wrap_content"
+                            android:layout_marginTop="6dp"
+                            android:checked="true"
+                            android:text="Скрывать коды (4+ цифр говорить как «код скрыт»)"
+                            android:textColor="@color/vn_text_primary"
                             android:textSize="13sp" />
-                    </RadioGroup>
-
-                    <com.google.android.material.materialswitch.MaterialSwitch
-                        android:id="@+id/switchCleanLinksEmoji"
-                        android:layout_width="match_parent"
-                        android:layout_height="wrap_content"
-                        android:layout_marginTop="8dp"
-                        android:checked="true"
-                        android:text="Заменять ссылки на «ссылка» и убирать эмодзи"
-                        android:textColor="@color/vn_text_primary"
-                        android:textSize="13sp" />
-
-                    <com.google.android.material.materialswitch.MaterialSwitch
-                        android:id="@+id/switchMaskDigitCodes"
-                        android:layout_width="match_parent"
-                        android:layout_height="wrap_content"
-                        android:layout_marginTop="6dp"
-                        android:checked="true"
-                        android:text="Скрывать коды (4+ цифр говорить как «код скрыт»)"
-                        android:textColor="@color/vn_text_primary"
-                        android:textSize="13sp" />
+                    </LinearLayout>
                 </LinearLayout>
-            </LinearLayout>
-        </com.google.android.material.card.MaterialCardView>
+            </com.google.android.material.card.MaterialCardView>
 
-        <!-- Stop-words Card -->
-        <com.google.android.material.card.MaterialCardView
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:layout_marginTop="12dp"
-            app:cardBackgroundColor="@color/vn_bg_surface"
-            app:cardCornerRadius="20dp"
-            app:cardElevation="0dp"
-            app:strokeColor="@color/vn_border_hairline"
-            app:strokeWidth="1dp">
-
-            <LinearLayout
+            <!-- Stop-words Card -->
+            <com.google.android.material.card.MaterialCardView
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:orientation="vertical"
-                android:padding="18dp">
+                android:layout_marginTop="12dp"
+                app:cardBackgroundColor="@color/vn_bg_surface"
+                app:cardCornerRadius="20dp"
+                app:cardElevation="0dp"
+                app:strokeColor="@color/vn_border_hairline"
+                app:strokeWidth="1dp">
 
-                <TextView
-                    android:layout_width="wrap_content"
-                    android:layout_height="wrap_content"
-                    android:text="Фильтры озвучивания (стоп-слова)"
-                    android:textColor="@color/vn_text_primary"
-                    android:textSize="15sp"
-                    android:textStyle="bold" />
-
-                <TextView
+                <LinearLayout
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
-                    android:layout_marginTop="4dp"
-                    android:text="Уведомления с этими словами (через запятую или с новой строки) пропускаются без звука:"
-                    android:textColor="@color/vn_text_secondary"
-                    android:textSize="12sp" />
+                    android:orientation="vertical"
+                    android:padding="18dp">
 
-                <EditText
-                    android:id="@+id/etStopWords"
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:layout_marginTop="10dp"
-                    android:background="@color/vn_bg_subtle"
-                    android:gravity="top|start"
-                    android:hint="печатает, набирает, реакци, промокод, акция"
-                    android:inputType="textMultiLine"
-                    android:minLines="3"
-                    android:padding="12dp"
-                    android:textColor="@color/vn_text_primary"
-                    android:textColorHint="@color/vn_text_muted"
-                    android:textSize="14sp" />
-            </LinearLayout>
-        </com.google.android.material.card.MaterialCardView>
+                    <TextView
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:text="Фильтры озвучивания (стоп-слова)"
+                        android:textColor="@color/vn_text_primary"
+                        android:textSize="15sp"
+                        android:textStyle="bold" />
+
+                    <TextView
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="4dp"
+                        android:text="Уведомления с этими словами (через запятую или с новой строки) пропускаются без звука:"
+                        android:textColor="@color/vn_text_secondary"
+                        android:textSize="12sp" />
+
+                    <EditText
+                        android:id="@+id/etStopWords"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="10dp"
+                        android:background="@color/vn_bg_subtle"
+                        android:gravity="top|start"
+                        android:hint="печатает, набирает, реакци, промокод, акция"
+                        android:inputType="textMultiLine"
+                        android:minLines="3"
+                        android:padding="12dp"
+                        android:textColor="@color/vn_text_primary"
+                        android:textColorHint="@color/vn_text_muted"
+                        android:textSize="14sp" />
+                </LinearLayout>
+            </com.google.android.material.card.MaterialCardView>
+        </LinearLayout>
+    </ScrollView>
+
+    <View
+        android:layout_width="match_parent"
+        android:layout_height="1dp"
+        android:background="@color/vn_border_hairline" />
+
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:background="@color/vn_bg_surface"
+        android:paddingHorizontal="16dp"
+        android:paddingVertical="12dp">
 
         <com.google.android.material.button.MaterialButton
             android:id="@+id/btnSaveMessageFilters"
             android:layout_width="match_parent"
             android:layout_height="54dp"
-            android:layout_marginTop="20dp"
             android:text="Сохранить фильтры"
             android:textAllCaps="false"
             android:textSize="15sp"
             app:backgroundTint="@color/vn_accent"
             app:cornerRadius="14dp" />
-
     </LinearLayout>
-</ScrollView>
+</LinearLayout>

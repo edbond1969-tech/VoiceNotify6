@@ -78,10 +78,8 @@ class MainActivity : AppCompatActivity() {
         tvSubscriptionDetails = findViewById(R.id.tvSubscriptionDetails)
         btnBuyPro = findViewById(R.id.btn_buy_pro)
 
-        // Запрос разрешения на показ сервисного уведомления (Android 13+)
         requestNotificationPermissionIfNeeded()
 
-        // Шапка: Инструкция и быстрый Тест
         findViewById<View>(R.id.btn_user_guide).setOnClickListener {
             startActivity(Intent(this, UserGuideActivity::class.java))
         }
@@ -104,7 +102,6 @@ class MainActivity : AppCompatActivity() {
             }
         }
 
-        // Быстрая кнопка паузы (синхронизирована с плиткой и виджетом)
         val masterEnabled = VoiceNotifyState.isMasterEnabled(this)
         switchMasterVoice.isChecked = masterEnabled
         if (masterEnabled && VoiceNotifyState.isNotificationAccessGranted(this)) {
@@ -158,7 +155,6 @@ class MainActivity : AppCompatActivity() {
             startActivity(Intent(this, AudioQuietActivity::class.java))
         }
 
-        // Восстановление покупки Pro при запуске
         RuStoreBillingHelper.syncPurchases(this) {
             checkSubscriptionStatus()
         }
@@ -185,11 +181,10 @@ class MainActivity : AppCompatActivity() {
         val speakText = prefs.getBoolean("speak_message_text", false)
         findViewById<TextView>(R.id.tvFiltersTileSubtitle)?.text = if (speakText) {
             val textApps = prefs.getStringSet("text_enabled_apps", emptySet()) ?: emptySet()
-            val customized = prefs.getBoolean("text_apps_customized", false)
-            if (textApps.isNotEmpty() || customized) {
+            if (textApps.isNotEmpty()) {
                 "Текст включён (${textApps.size} прил.) · стоп-слова"
             } else {
-                "Текст включён (все кроме банков)"
+                "Текст включён (выберите прил.) · стоп-слова"
             }
         } else {
             "Чтение текста и стоп-слова"
@@ -220,14 +215,12 @@ class MainActivity : AppCompatActivity() {
                 tvServiceStatusSubtitle.text = "Все уведомления сейчас игнорируются"
                 btnFixServiceStatus.visibility = View.GONE
             }
-
             !accessGranted -> {
                 tvServiceStatusTitle.text = "Нет доступа к уведомлениям"
                 tvServiceStatusTitle.setTextColor(ContextCompat.getColor(this, R.color.vn_warning))
                 tvServiceStatusSubtitle.text = "Выдайте разрешение, чтобы приложение слышало уведомления"
                 btnFixServiceStatus.visibility = View.VISIBLE
             }
-
             else -> {
                 tvServiceStatusTitle.text = "Озвучка активна"
                 tvServiceStatusTitle.setTextColor(ContextCompat.getColor(this, R.color.vn_success))

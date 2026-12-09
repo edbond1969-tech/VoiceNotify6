@@ -12,13 +12,13 @@
         android:layout_height="wrap_content"
         android:orientation="vertical"
         android:paddingHorizontal="20dp"
-        android:paddingTop="24dp"
+        android:paddingTop="20dp"
         android:paddingBottom="32dp">
 
         <TextView
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:text="Инструкция пользователя"
+            android:text="Инструкция"
             android:textColor="@color/vn_text_primary"
             android:textSize="22sp"
             android:textStyle="bold" />
@@ -26,15 +26,16 @@
         <TextView
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:layout_marginTop="6dp"
-            android:text="Быстрая настройка за 2 минуты + памятка для разных марок смартфонов"
+            android:layout_marginTop="4dp"
+            android:text="Как настроить приложение за 2 минуты, чтобы оно работало без сбоев"
             android:textColor="@color/vn_text_muted"
             android:textSize="13sp" />
 
+        <!-- Steps Card -->
         <com.google.android.material.card.MaterialCardView
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:layout_marginTop="20dp"
+            android:layout_marginTop="18dp"
             app:cardBackgroundColor="@color/vn_bg_surface"
             app:cardCornerRadius="20dp"
             app:cardElevation="0dp"
@@ -59,7 +60,7 @@
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
                     android:layout_marginTop="4dp"
-                    android:text="Откройте системный список и включите «Говорящие Уведомления». На Android 13–16 при сером переключателе («Ограниченные настройки»): Настройки телефона → Приложения → Говорящие Уведомления → ⋮ (в углу) → Разрешить ограниченные настройки."
+                    android:text="Включите разрешение для «Говорящих Уведомлений». На Android 13–16 при сером переключателе («Ограниченные настройки»): Настройки телефона → Приложения → Говорящие Уведомления → ⋮ (в углу) → Разрешить ограниченные настройки."
                     android:textColor="@color/vn_text_secondary"
                     android:textSize="13sp" />
 
@@ -123,7 +124,8 @@
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
                     android:layout_marginTop="4dp"
-                    android:text="Отметьте нужные программы в «Приложениях», задайте короткие имена («ТГ», «ВБ», «Сбер») в «Названиях» и при желании включите озвучку отправителей в «Контактах»."
+                    android:lineSpacingExtra="2dp"
+                    android:text="Отметьте нужные программы в «Приложениях». Для каждого выбранного приложения можно отдельно решить, кого озвучивать: «От всех» (например, Макс) или «Только контакты» (например, Телеграм — тогда чужие сообщения останутся с обычным системным звуком и без голоса). В «Названиях» задайте короткие имена («ТГ», «ВБ», «Сбер»)."
                     android:textColor="@color/vn_text_secondary"
                     android:textSize="13sp" />
 
@@ -146,7 +148,7 @@
                     android:layout_height="wrap_content"
                     android:layout_marginTop="4dp"
                     android:lineSpacingExtra="2dp"
-                    android:text="• По умолчанию переписка не читается — озвучивается только источник и контакт.\n• Как звучит текст: приложение и имя → пауза → «Текст сообщения» → сам текст. Записанные голосовые сообщения не воспроизводятся (звучит «Голосовое сообщение»).\n• От кого читать: для каждого приложения можно выбрать отдельно — от всех отправителей (например, Макс) или только от выбранных контактов (например, Телеграм). Банки исключены автоматически.\n• Когда читать: можно разрешить чтение текста только в наушниках, только через динамик или везде.\n• Защита и фильтры: скрытие 4-значных кодов/сумм, очистка ссылок, лимит длины и стоп-слова («печатает», «реакция», «акция»)."
+                    android:text="• По умолчанию переписка не читается — озвучивается только источник и контакт.\n• Когда вы включаете «Озвучивать текст сообщений», приложения для текста выбираются вручную — ни одно не отмечено заранее.\n• Как звучит текст: приложение и имя → пауза → «Текст сообщения» → сам текст. Записанные голосовые не воспроизводятся (звучит «Голосовое сообщение»).\n• Для каждого приложения выберите отдельно — читать от выбранных контактов или от всех отправителей.\n• Защита и фильтры: скрытие 4-значных кодов, очистка ссылок, лимит длины и стоп-слова («печатает», «реакция», «акция»)."
                     android:textColor="@color/vn_text_secondary"
                     android:textSize="13sp" />
 
@@ -178,7 +180,7 @@
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
                     android:layout_marginTop="4dp"
-                    android:text="• Во время звонка: пропускать или откладывать озвучку до конца разговора.\n• Режим наушников: динамик, любые наушники или только Bluetooth/авто.\n• Не озвучивать при включённом экране.\n• Канал громкости: Уведомления, Медиа или Будильник."
+                    android:text="• Во время звонка: пропускать или откладывать озвучку до конца разговора.\n• Режим наушников: динамик, любые наушники или только Bluetooth/авто.\n• Не озвучивать при включённом экране.\n• Ожидание системного сигнала и канал громкости: Уведомления, Медиа или Будильник."
                     android:textColor="@color/vn_text_secondary"
                     android:textSize="13sp" />
 
@@ -210,7 +212,8 @@
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
                     android:layout_marginTop="4dp"
-                    android:text="Чтобы стандартный сигнал не перебивал речь, поставьте в настройках телефона звук уведомлений «Нет звука» (ползунок громкости уведомлений оставьте включённым). Для быстрой паузы добавьте плитку «Озвучка» в верхнюю шторку или виджет на экран."
+                    android:lineSpacingExtra="2dp"
+                    android:text="Чтобы стандартный сигнал уведомления не сливался с голосом, в «Условиях и тишине» включена задержка ~1,5 сек: сначала проходит «динь-дон», затем диктор называет приложение. Для невыбранных контактов звучит только обычный системный сигнал.\nЕсли хотите убрать «динь-дон» совсем — поставьте «Нет звука» в настройках уведомлений телефона или только в нужных чатах. Для быстрой паузы добавьте плитку «Озвучка» в шторку или виджет на экран."
                     android:textColor="@color/vn_text_secondary"
                     android:textSize="13sp" />
 
@@ -255,10 +258,10 @@
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
                     android:layout_marginTop="10dp"
-                    android:text="• Xiaomi / Redmi / POCO (MIUI / HyperOS):\nНастройки → Приложения → Говорящие Уведомления → ⋮ (Разрешить ограниченные настройки), включите «Автозапуск», Контроль активности → «Нет ограничений» и поставьте замок в недавних.\n\n• Samsung Galaxy (One UI):\nБатарея → «Неограниченно»; Обслуживание устройства → Батарея → Приложения в режиме без сна → добавить приложение. Если в наушниках тихо, включите канал «Медиа».\n\n• Huawei / Honor (EMUI / MagicOS):\nНастройки → Батарея → Запуск приложений → Управление вручную (включить все 3 пункта). Если нет русского голоса — установите движок RHVoice из RuStore/AppGallery и выберите его в разделе «Синтез речи».\n\n• OPPO / Realme / OnePlus (ColorOS):\nО приложении → Использование батареи → Разрешить фоновую работу и автозапуск.\n\n• Vivo / iQOO (Funtouch / OriginOS):\nБатарея → Разрешить высокое фоновое энергопотребление + iManager → Автозапуск.\n\n• TECNO / Infinix (HiOS / XOS):\nPhone Master → Автозапуск + убрать приложение из «Заморозки».\n\n• Google Pixel / Nothing / Чистый Android 13–16:\nСнимите «Ограниченные настройки» через меню ⋮ на странице приложения и поставьте батарею «Не ограничено»."
+                    android:lineSpacingExtra="2dp"
+                    android:text="• Xiaomi / Redmi / POCO (MIUI / HyperOS):\nНастройки → Приложения → Говорящие Уведомления → ⋮ (Разрешить ограниченные настройки), включите «Автозапуск», Контроль активности → «Нет ограничений» и поставьте замок в недавних.\n\n• Samsung Galaxy (One UI):\nБатарея → «Неограниченно»; Обслуживание устройства → Батарея → Приложения в режиме без сна → добавить приложение. Если в наушниках тихо, включите канал «Медиа».\n\n• Huawei / Honor (EMUI / MagicOS):\nНастройки → Батарея → Запуск приложений → Управление вручную (включить все 3 пункта). Если нет русского голоса — установите движок RHVoice из RuStore/AppGallery и выберите его в разделе «Синтез речи».\n\n• OPPO / Realme / OnePlus (ColorOS):\nО приложении → Использование батареи → Разрешить фоновую работу и автозапуск.\n\n• Vivo / iQOO (Funtouch / OriginOS):\nБатарея → Разрешить высокое фоноввое энергопотребление + iManager → Автозапуск.\n\n• TECNO / Infinix (HiOS / XOS):\nPhone Master → Автозапуск + убрать приложение из «Заморозки».\n\n• Google Pixel / Nothing / Чистый Android 13–16:\nСнимите «Ограниченные настройки» через меню ⋮ на странице приложения и поставьте батарею «Не ограничено»."
                     android:textColor="@color/vn_text_secondary"
-                    android:textSize="12.5sp"
-                    android:lineSpacingExtra="2dp" />
+                    android:textSize="12.5sp" />
             </LinearLayout>
         </com.google.android.material.card.MaterialCardView>
 

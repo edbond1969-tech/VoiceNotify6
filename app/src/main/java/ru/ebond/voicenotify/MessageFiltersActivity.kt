@@ -33,7 +33,6 @@ class MessageFiltersActivity : AppCompatActivity() {
 
     private val selectedTextApps = mutableSetOf<String>()
     private val allSendersTextApps = mutableSetOf<String>()
-    private var textAppsCustomized = false
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -54,12 +53,8 @@ class MessageFiltersActivity : AppCompatActivity() {
         val btnSave = findViewById<Button>(R.id.btnSaveMessageFilters)
 
         val speakTextEnabled = prefs.getBoolean("speak_message_text", false)
-        textAppsCustomized = prefs.getBoolean("text_apps_customized", false)
         selectedTextApps.clear()
         selectedTextApps.addAll(prefs.getStringSet("text_enabled_apps", emptySet()) ?: emptySet())
-        if (speakTextEnabled && selectedTextApps.isEmpty() && !textAppsCustomized) {
-            autoFillDefaultTextApps()
-        }
 
         allSendersTextApps.clear()
         if (prefs.contains("text_all_senders_apps")) {
@@ -95,10 +90,6 @@ class MessageFiltersActivity : AppCompatActivity() {
         updateContactsButtonTitle()
 
         switchSpeakMessageText.setOnCheckedChangeListener { _, isChecked ->
-            if (isChecked && selectedTextApps.isEmpty() && !textAppsCustomized) {
-                autoFillDefaultTextApps()
-                renderPerAppRules()
-            }
             updateBodyOptionsState(isChecked)
         }
 
@@ -107,10 +98,6 @@ class MessageFiltersActivity : AppCompatActivity() {
         }
 
         btnSave.setOnClickListener {
-            if (switchSpeakMessageText.isChecked && selectedTextApps.isEmpty() && !textAppsCustomized) {
-                autoFillDefaultTextApps()
-            }
-
             val finalAllSenders = allSendersTextApps.intersect(selectedTextApps)
             val legacyContactsMode = if (
                 selectedTextApps.isNotEmpty() && finalAllSenders.containsAll(selectedTextApps)
@@ -136,7 +123,7 @@ class MessageFiltersActivity : AppCompatActivity() {
                 .putBoolean("speak_message_text", switchSpeakMessageText.isChecked)
                 .putStringSet("text_enabled_apps", selectedTextApps.toSet())
                 .putStringSet("text_all_senders_apps", finalAllSenders.toSet())
-                .putBoolean("text_apps_customized", textAppsCustomized)
+                .putBoolean("text_apps_customized", true)
                 .putString("text_contacts_mode", legacyContactsMode)
                 .putString("text_audio_condition", audioCondition)
                 .putInt("max_message_length", maxLength)
@@ -158,11 +145,14 @@ class MessageFiltersActivity : AppCompatActivity() {
     private fun renderPerAppRules() {
         layoutTextPerAppRules.removeAllViews()
         val enabledApps = prefs.getStringSet("enabled_apps", emptySet()) ?: emptySet()
+
         if (enabledApps.isEmpty()) {
             val emptyHint = TextView(this).apply {
                 text = "Сначала отметьте нужные программы в разделе «Приложения»."
                 textSize = 12f
-                setTextColor(ContextCompat.getColor(this@MessageFiltersActivity, R.color.vn_text_secondary))
+                setTextColor(
+                    ContextCompat.getColor(this@MessageFiltersActivity, R.color.vn_text_secondary)
+                )
                 setPadding(0, dp(4), 0, dp(4))
             }
             layoutTextPerAppRules.addView(emptyHint)
@@ -190,7 +180,8 @@ class MessageFiltersActivity : AppCompatActivity() {
                 radius = dp(14).toFloat()
                 cardElevation = 0f
                 strokeWidth = dp(1)
-                strokeColor = ContextCompat.getColor(this@MessageFiltersActivity, R.color.vn_border_hairline)
+                strokeColor =
+                    ContextCompat.getColor(this@MessageFiltersActivity, R.color.vn_border_hairline)
                 setCardBackgroundColor(
                     ContextCompat.getColor(this@MessageFiltersActivity, R.color.vn_bg_subtle)
                 )
@@ -208,7 +199,9 @@ class MessageFiltersActivity : AppCompatActivity() {
                 text = label
                 textSize = 14f
                 setTypeface(null, Typeface.BOLD)
-                setTextColor(ContextCompat.getColor(this@MessageFiltersActivity, R.color.vn_text_primary))
+                setTextColor(
+                    ContextCompat.getColor(this@MessageFiltersActivity, R.color.vn_text_primary)
+                )
                 this.isChecked = isChecked
             }
             box.addView(switchApp)
@@ -217,7 +210,9 @@ class MessageFiltersActivity : AppCompatActivity() {
                 val bankHint = TextView(this).apply {
                     text = "Банк · лучше не включать чтение сумм и кодов"
                     textSize = 11f
-                    setTextColor(ContextCompat.getColor(this@MessageFiltersActivity, R.color.vn_warning))
+                    setTextColor(
+                        ContextCompat.getColor(this@MessageFiltersActivity, R.color.vn_warning)
+                    )
                 }
                 box.addView(bankHint)
             }
@@ -260,7 +255,6 @@ class MessageFiltersActivity : AppCompatActivity() {
             scopeGroup.check(if (isAllSenders) rbAll.id else rbSelected.id)
 
             switchApp.setOnCheckedChangeListener { _, checked ->
-                textAppsCustomized = true
                 if (checked) {
                     selectedTextApps.add(pkg)
                 } else {
@@ -286,19 +280,6 @@ class MessageFiltersActivity : AppCompatActivity() {
     private fun updateContactsButtonTitle() {
         val count = (prefs.getStringSet("enabled_contacts", emptySet()) ?: emptySet()).size
         btnOpenContactsFromFilters.text = "Выбранные контакты: $count (настроить) →"
-    }
-
-    private fun autoFillDefaultTextApps() {
-        val enabledApps = prefs.getStringSet("enabled_apps", emptySet()) ?: emptySet()
-        if (enabledApps.isEmpty()) return
-
-        val nonBankApps = enabledApps.filterNot { isLikelyBankPackage(it) }
-        selectedTextApps.clear()
-        if (nonBankApps.isNotEmpty()) {
-            selectedTextApps.addAll(nonBankApps)
-        } else {
-            selectedTextApps.addAll(enabledApps)
-        }
     }
 
     private fun isLikelyBankPackage(pkg: String): Boolean {
