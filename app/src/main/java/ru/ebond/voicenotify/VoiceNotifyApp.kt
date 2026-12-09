@@ -16,6 +16,7 @@ import java.util.Collections
 import java.util.LinkedList
 import java.util.Locale
 import java.util.concurrent.ConcurrentHashMap
+import java.util.concurrent.atomic.AtomicLong
 
 class VoiceNotifyApp : Application(), TextToSpeech.OnInitListener {
 
@@ -29,6 +30,7 @@ class VoiceNotifyApp : Application(), TextToSpeech.OnInitListener {
     private val pendingQueue = Collections.synchronizedList(LinkedList<PendingPhrase>())
     private val activeUtterances = ConcurrentHashMap.newKeySet<String>()
     private val retriedUtterances = ConcurrentHashMap<String, PendingPhrase>()
+    private val utteranceCounter = AtomicLong(0L)
 
     private var audioManager: AudioManager? = null
     private var currentFocusRequest: AudioFocusRequest? = null
@@ -36,7 +38,8 @@ class VoiceNotifyApp : Application(), TextToSpeech.OnInitListener {
 
     private data class PendingPhrase(
         val text: String,
-        val retried: Boolean = false
+        val retried: Boolean = false,
+        val silenceMs: Long = 0L
     )
 
     override fun onCreate() {
@@ -132,7 +135,7 @@ class VoiceNotifyApp : Application(), TextToSpeech.OnInitListener {
         if (utteranceId != null) {
             activeUtterances.remove(utteranceId)
             val failed = retriedUtterances.remove(utteranceId)
-            if (failed != null && !failed.retried) {
+            if (failed != null && !failed.retried && failed.silenceMs == 0L) {
                 pendingQueue.add(PendingPhrase(failed.text, retried = true))
                 restartTtsEngine()
                 return
@@ -151,6 +154,33 @@ class VoiceNotifyApp : Application(), TextToSpeech.OnInitListener {
         val task = Runnable {
             speakInternal(PendingPhrase(cleanText, retried = false))
         }
+        if (delayMs > 0L) {
+            mainHandler.postDelayed(task, delayMs)
+        } else {
+            mainHandler.post(task)
+        }
+    }
+
+    @JvmOverloads
+    fun speakNotification(headerText: String, bodyText: String? = null, delayMs: Long = 0L) {
+        val cleanHeader = headerText.trim()
+        val cleanBody = bodyText?.trim().orEmpty()
+        if (cleanHeader.isEmpty() && cleanBody.isEmpty()) return
+
+        val task = Runnable {
+            if (cleanHeader.isNotEmpty()) {
+                speakInternal(PendingPhrase(text = cleanHeader))
+            }
+            if (cleanBody.isNotEmpty()) {
+                if (cleanHeader.isNotEmpty()) {
+                    speakInternal(PendingPhrase(text = "", silenceMs = 500L))
+                }
+                speakInternal(PendingPhrase(text = "Текст сообщения"))
+                speakInternal(PendingPhrase(text = "", silenceMs = 350L))
+                speakInternal(PendingPhrase(text = cleanBody))
+            }
+        }
+
         if (delayMs > 0L) {
             mainHandler.postDelayed(task, delayMs)
         } else {
@@ -191,6 +221,23 @@ class VoiceNotifyApp : Application(), TextToSpeech.OnInitListener {
 
         val prefs = getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
 
+        if (phrase.silenceMs > 0L) {
+            try {
+                val utteranceId = "vn_sil_${utteranceCounter.incrementAndGet()}"
+                activeUtterances.add(utteranceId)
+                val res = engine.playSilentUtterance(
+                    phrase.silenceMs,
+                    TextToSpeech.QUEUE_ADD,
+                    utteranceId
+                )
+                if (res != TextToSpeech.SUCCESS) {
+                    activeUtterances.remove(utteranceId)
+                }
+            } catch (_: Exception) {
+            }
+            return
+        }
+
         try {
             applyAudioAttributes(engine, prefs)
             requestAudioFocus(prefs)
@@ -216,7 +263,7 @@ class VoiceNotifyApp : Application(), TextToSpeech.OnInitListener {
                 }
             }
 
-            val utteranceId = "vn_${System.currentTimeMillis()}_${activeUtterances.size}"
+            val utteranceId = "vn_${utteranceCounter.incrementAndGet()}"
             val params = Bundle().apply {
                 putInt(TextToSpeech.Engine.KEY_PARAM_STREAM, getLegacyAudioStream(prefs))
             }

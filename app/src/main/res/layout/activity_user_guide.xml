@@ -136,7 +136,7 @@
                 <TextView
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
-                    android:text="Шаг 4. Текст сообщений и стоп-слова"
+                    android:text="Шаг 4. Текст сообщений, контакты и стоп-слова"
                     android:textColor="@color/vn_text_primary"
                     android:textSize="15sp"
                     android:textStyle="bold" />
@@ -145,7 +145,8 @@
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
                     android:layout_marginTop="4dp"
-                    android:text="По умолчанию переписка не читается. В разделе «Текст и фильтры» можно разрешить чтение текста только для выбранных мессенджеров, скрыть 4-значные коды/суммы, убрать ссылки и задать стоп-слова («печатает», «реакция», «акция»)."
+                    android:lineSpacingExtra="2dp"
+                    android:text="• По умолчанию переписка не читается — озвучивается только источник и контакт.\n• Как звучит текст: приложение и имя → пауза → «Текст сообщения» → сам текст. Записанные голосовые сообщения не воспроизводятся (звучит «Голосовое сообщение»).\n• От кого читать: по умолчанию только от контактов, отмеченных в «Контактах» (или от всех). Банки исключены автоматически.\n• Когда читать: можно разрешить чтение текста только в наушниках, только через динамик или везде.\n• Защита и фильтры: скрытие 4-значных кодов/сумм, очистка ссылок, лимит длины и стоп-слова («печатает», «реакция», «акция»)."
                     android:textColor="@color/vn_text_secondary"
                     android:textSize="13sp" />
 
@@ -254,10 +255,10 @@
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
                     android:layout_marginTop="10dp"
-                    android:lineSpacingExtra="2dp"
                     android:text="• Xiaomi / Redmi / POCO (MIUI / HyperOS):\nНастройки → Приложения → Говорящие Уведомления → ⋮ (Разрешить ограниченные настройки), включите «Автозапуск», Контроль активности → «Нет ограничений» и поставьте замок в недавних.\n\n• Samsung Galaxy (One UI):\nБатарея → «Неограниченно»; Обслуживание устройства → Батарея → Приложения в режиме без сна → добавить приложение. Если в наушниках тихо, включите канал «Медиа».\n\n• Huawei / Honor (EMUI / MagicOS):\nНастройки → Батарея → Запуск приложений → Управление вручную (включить все 3 пункта). Если нет русского голоса — установите движок RHVoice из RuStore/AppGallery и выберите его в разделе «Синтез речи».\n\n• OPPO / Realme / OnePlus (ColorOS):\nО приложении → Использование батареи → Разрешить фоновую работу и автозапуск.\n\n• Vivo / iQOO (Funtouch / OriginOS):\nБатарея → Разрешить высокое фоновое энергопотребление + iManager → Автозапуск.\n\n• TECNO / Infinix (HiOS / XOS):\nPhone Master → Автозапуск + убрать приложение из «Заморозки».\n\n• Google Pixel / Nothing / Чистый Android 13–16:\nСнимите «Ограниченные настройки» через меню ⋮ на странице приложения и поставьте батарею «Не ограничено»."
                     android:textColor="@color/vn_text_secondary"
-                    android:textSize="12.5sp" />
+                    android:textSize="12.5sp"
+                    android:lineSpacingExtra="2dp" />
             </LinearLayout>
         </com.google.android.material.card.MaterialCardView>
 

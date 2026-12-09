@@ -20,8 +20,13 @@ class NotificationListener : NotificationListenerService() {
 
     private val lastSpokenTimestamps = ConcurrentHashMap<String, Long>()
     private val mainHandler = Handler(Looper.getMainLooper())
-    private val deferredAfterCallQueue = mutableListOf<String>()
+    private val deferredAfterCallQueue = mutableListOf<DeferredNotification>()
     private var isMonitoringCallEnd = false
+
+    private data class DeferredNotification(
+        val header: String,
+        val body: String?
+    )
 
     private val builtInAppNames = mapOf(
         "org.telegram.messenger" to "Телеграм",
@@ -46,16 +51,16 @@ class NotificationListener : NotificationListenerService() {
                 return
             }
 
-            val phrasesToSpeak: List<String>
+            val itemsToSpeak: List<DeferredNotification>
             synchronized(deferredAfterCallQueue) {
-                phrasesToSpeak = deferredAfterCallQueue.toList()
+                itemsToSpeak = deferredAfterCallQueue.toList()
                 deferredAfterCallQueue.clear()
                 isMonitoringCallEnd = false
             }
 
             val app = application as? VoiceNotifyApp ?: return
-            phrasesToSpeak.forEachIndexed { index, phrase ->
-                app.speakAppName(phrase, delayMs = 800L + index * 1400L)
+            itemsToSpeak.forEachIndexed { index, item ->
+                app.speakNotification(item.header, item.body, delayMs = 800L + index * 2000L)
             }
         }
     }
@@ -120,14 +125,41 @@ class NotificationListener : NotificationListenerService() {
         lastSpokenTimestamps[dedupKey] = now
 
         val appName = resolveSpokenAppName(prefs, pkg)
-        var finalPhrase = buildSpokenPhraseWithContact(prefs, rawSender, appName)
+        val cleanSender = cleanSenderName(rawSender)
+        val enabledContacts = prefs.getStringSet("enabled_contacts", emptySet()) ?: emptySet()
+        val matchedContactKey = if (cleanSender.isNotEmpty() && !cleanSender.equals(appName, ignoreCase = true)) {
+            findMatchingContactKey(enabledContacts, cleanSender)
+        } else {
+            null
+        }
 
+        val headerPhrase = buildSpokenPhraseWithContact(prefs, cleanSender, matchedContactKey, appName)
+
+        var bodyToSpeak: String? = null
         if (prefs.getBoolean("speak_message_text", false)) {
             val textApps = prefs.getStringSet("text_enabled_apps", emptySet()) ?: emptySet()
-            if (textApps.contains(pkg) && rawBody.isNotEmpty()) {
+            val customized = prefs.getBoolean("text_apps_customized", false)
+            val allowAppForBody = if (textApps.isNotEmpty() || customized) {
+                textApps.contains(pkg)
+            } else {
+                !isLikelyBankPackage(pkg)
+            }
+
+            val contactsScope = prefs.getString("text_contacts_mode", "selected_contacts") ?: "selected_contacts"
+            val allowContactForBody = contactsScope == "all_senders" || matchedContactKey != null
+
+            val textAudioCondition = prefs.getString("text_audio_condition", "both") ?: "both"
+            val headphonesNow = hasAnyHeadphonesConnected(this)
+            val allowAudioForBody = when (textAudioCondition) {
+                "headphones_only" -> headphonesNow
+                "speaker_only" -> !headphonesNow
+                else -> true
+            }
+
+            if (allowAppForBody && allowContactForBody && allowAudioForBody && rawBody.isNotEmpty()) {
                 val safeBody = sanitizeMessageBody(prefs, rawBody)
                 if (safeBody.isNotEmpty()) {
-                    finalPhrase = "$finalPhrase: $safeBody"
+                    bodyToSpeak = safeBody
                 }
             }
         }
@@ -139,7 +171,7 @@ class NotificationListener : NotificationListenerService() {
                     if (deferredAfterCallQueue.size >= 5) {
                         deferredAfterCallQueue.removeAt(0)
                     }
-                    deferredAfterCallQueue.add(finalPhrase)
+                    deferredAfterCallQueue.add(DeferredNotification(headerPhrase, bodyToSpeak))
                     if (!isMonitoringCallEnd) {
                         isMonitoringCallEnd = true
                         mainHandler.postDelayed(callMonitorRunnable, 1500L)
@@ -152,7 +184,17 @@ class NotificationListener : NotificationListenerService() {
             return
         }
 
-        (application as VoiceNotifyApp).speakAppName(finalPhrase, delayMs = 550L)
+        (application as VoiceNotifyApp).speakNotification(headerPhrase, bodyToSpeak, delayMs = 550L)
+    }
+
+    private fun isLikelyBankPackage(pkg: String): Boolean {
+        val lower = pkg.lowercase()
+        val bankTokens = listOf(
+            "sberbank", "tinkoff", "alfabank", "vtb", "raiffeisen",
+            "gazprombank", "pochtabank", "sovcombank", "rosbank",
+            "rshb", "openbank", "uralsib", "qiwi", "yoomoney", "mirpay"
+        )
+        return bankTokens.any { lower.contains(it) }
     }
 
     private fun resolveSpokenAppName(prefs: SharedPreferences, pkg: String): String {
@@ -194,6 +236,14 @@ class NotificationListener : NotificationListenerService() {
         return candidates.firstOrNull { !it.isNullOrBlank() }?.trim().orEmpty()
     }
 
+    private fun cleanSenderName(rawSender: String): String {
+        if (rawSender.isEmpty()) return ""
+        return rawSender
+            .substringAfterLast(":")
+            .replace(Regex("\\s*\\(\\d+.*?\\)$"), "")
+            .trim()
+    }
+
     private fun extractMessageBody(extras: Bundle): String {
         @Suppress("DEPRECATION")
         val rawMessages = extras.getParcelableArray(Notification.EXTRA_MESSAGES)
@@ -205,6 +255,10 @@ class NotificationListener : NotificationListenerService() {
 
         val bigText = extras.getCharSequence(Notification.EXTRA_BIG_TEXT)?.toString()?.trim()
         if (!bigText.isNullOrEmpty()) return bigText
+
+        val textLines = extras.getCharSequenceArray(Notification.EXTRA_TEXT_LINES)
+        val lastLine = textLines?.lastOrNull { !it.isNullOrBlank() }?.toString()?.trim()
+        if (!lastLine.isNullOrEmpty()) return lastLine
 
         return extras.getCharSequence(Notification.EXTRA_TEXT)?.toString()?.trim().orEmpty()
     }
@@ -242,16 +296,10 @@ class NotificationListener : NotificationListenerService() {
 
     private fun buildSpokenPhraseWithContact(
         prefs: SharedPreferences,
-        rawSender: String,
+        cleanSender: String,
+        matchedKey: String?,
         appName: String
     ): String {
-        if (rawSender.isEmpty()) return appName
-
-        val cleanSender = rawSender
-            .substringAfterLast(":")
-            .replace(Regex("\\s*\\(\\d+.*?\\)$"), "")
-            .trim()
-
         if (cleanSender.isEmpty() || cleanSender.equals(appName, ignoreCase = true)) {
             return appName
         }
@@ -267,10 +315,7 @@ class NotificationListener : NotificationListenerService() {
         }
 
         val key = cleanSender.lowercase()
-        val enabledContacts = prefs.getStringSet("enabled_contacts", emptySet()) ?: emptySet()
         val mode = prefs.getString("contacts_mode", "selected_only") ?: "selected_only"
-
-        val matchedKey = findMatchingContactKey(enabledContacts, cleanSender)
         val customKey = matchedKey ?: key
         val customText = (prefs.getString("custom_contact_$customKey", null)
             ?: prefs.getString("custom_contact_$key", null))?.trim()
@@ -333,6 +378,19 @@ class NotificationListener : NotificationListenerService() {
         }
         val daysPassed = (System.currentTimeMillis() - firstLaunch) / (1000L * 60L * 60L * 24L)
         return daysPassed < 3L
+    }
+
+    private fun hasAnyHeadphonesConnected(context: Context): Boolean {
+        val audioManager = context.getSystemService(Context.AUDIO_SERVICE) as AudioManager
+        val outputs = audioManager.getDevices(AudioManager.GET_DEVICES_OUTPUTS)
+        return outputs.any {
+            it.type == AudioDeviceInfo.TYPE_BLUETOOTH_A2DP ||
+                    it.type == AudioDeviceInfo.TYPE_BLUETOOTH_SCO ||
+                    (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S && it.type == AudioDeviceInfo.TYPE_BLE_HEADSET) ||
+                    it.type == AudioDeviceInfo.TYPE_WIRED_HEADSET ||
+                    it.type == AudioDeviceInfo.TYPE_WIRED_HEADPHONES ||
+                    it.type == AudioDeviceInfo.TYPE_USB_HEADSET
+        }
     }
 
     private fun isAudioRouteAllowed(context: Context, rule: String): Boolean {

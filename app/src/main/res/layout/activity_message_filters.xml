@@ -87,6 +87,86 @@
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
                         android:layout_marginTop="14dp"
+                        android:text="От кого читать текст сообщений"
+                        android:textColor="@color/vn_text_primary"
+                        android:textSize="14sp"
+                        android:textStyle="bold" />
+
+                    <RadioGroup
+                        android:id="@+id/rgTextContactsScope"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="4dp">
+
+                        <com.google.android.material.radiobutton.MaterialRadioButton
+                            android:id="@+id/rbTextContactsSelected"
+                            android:layout_width="match_parent"
+                            android:layout_height="40dp"
+                            android:checked="true"
+                            android:text="Только от выбранных контактов"
+                            android:textSize="13sp" />
+
+                        <com.google.android.material.radiobutton.MaterialRadioButton
+                            android:id="@+id/rbTextContactsAll"
+                            android:layout_width="match_parent"
+                            android:layout_height="40dp"
+                            android:text="От всех отправителей"
+                            android:textSize="13sp" />
+                    </RadioGroup>
+
+                    <com.google.android.material.button.MaterialButton
+                        android:id="@+id/btnOpenContactsFromFilters"
+                        style="@style/Widget.Material3.Button.TextButton"
+                        android:layout_width="wrap_content"
+                        android:layout_height="36dp"
+                        android:paddingHorizontal="0dp"
+                        android:text="Настроить выбранные контакты →"
+                        android:textAllCaps="false"
+                        android:textColor="@color/vn_accent"
+                        android:textSize="12sp" />
+
+                    <TextView
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="12dp"
+                        android:text="Когда читать текст сообщений"
+                        android:textColor="@color/vn_text_primary"
+                        android:textSize="14sp"
+                        android:textStyle="bold" />
+
+                    <RadioGroup
+                        android:id="@+id/rgTextAudioCondition"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="4dp">
+
+                        <com.google.android.material.radiobutton.MaterialRadioButton
+                            android:id="@+id/rbTextAudioBoth"
+                            android:layout_width="match_parent"
+                            android:layout_height="40dp"
+                            android:checked="true"
+                            android:text="Через динамик и в наушниках"
+                            android:textSize="13sp" />
+
+                        <com.google.android.material.radiobutton.MaterialRadioButton
+                            android:id="@+id/rbTextAudioHeadphones"
+                            android:layout_width="match_parent"
+                            android:layout_height="40dp"
+                            android:text="Только в наушниках (проводных или Bluetooth)"
+                            android:textSize="13sp" />
+
+                        <com.google.android.material.radiobutton.MaterialRadioButton
+                            android:id="@+id/rbTextAudioSpeaker"
+                            android:layout_width="match_parent"
+                            android:layout_height="40dp"
+                            android:text="Только через динамик (без наушников)"
+                            android:textSize="13sp" />
+                    </RadioGroup>
+
+                    <TextView
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="14dp"
                         android:text="Ограничение длины текста"
                         android:textColor="@color/vn_text_primary"
                         android:textSize="14sp"
