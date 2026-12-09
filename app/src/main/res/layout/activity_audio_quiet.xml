@@ -18,7 +18,7 @@
         <TextView
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:text="Наушники и тихие часы"
+            android:text="Условия и тишина"
             android:textColor="@color/vn_text_primary"
             android:textSize="22sp"
             android:textStyle="bold" />
@@ -27,7 +27,7 @@
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:layout_marginTop="4dp"
-            android:text="Выберите, куда и когда озвучивать уведомления"
+            android:text="Наушники, пауза при звонках, включённый экран и расписание"
             android:textColor="@color/vn_text_muted"
             android:textSize="13sp" />
 
@@ -36,7 +36,7 @@
             android:id="@+id/cardAudioOutput"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:layout_marginTop="20dp"
+            android:layout_marginTop="18dp"
             app:cardBackgroundColor="@color/vn_bg_surface"
             app:cardCornerRadius="20dp"
             app:cardElevation="0dp"
@@ -47,7 +47,7 @@
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:orientation="vertical"
-                android:padding="20dp">
+                android:padding="18dp">
 
                 <TextView
                     android:layout_width="wrap_content"
@@ -61,12 +61,12 @@
                     android:id="@+id/rgAudioOutput"
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
-                    android:layout_marginTop="10dp">
+                    android:layout_marginTop="8dp">
 
                     <com.google.android.material.radiobutton.MaterialRadioButton
                         android:id="@+id/rbAudioAll"
                         android:layout_width="match_parent"
-                        android:layout_height="44dp"
+                        android:layout_height="42dp"
                         android:checked="true"
                         android:text="Всегда (динамик и наушники)"
                         android:textColor="@color/vn_text_primary"
@@ -75,7 +75,7 @@
                     <com.google.android.material.radiobutton.MaterialRadioButton
                         android:id="@+id/rbAudioHeadphones"
                         android:layout_width="match_parent"
-                        android:layout_height="44dp"
+                        android:layout_height="42dp"
                         android:text="Только в наушниках (проводных или Bluetooth)"
                         android:textColor="@color/vn_text_primary"
                         android:textSize="14sp" />
@@ -83,7 +83,7 @@
                     <com.google.android.material.radiobutton.MaterialRadioButton
                         android:id="@+id/rbAudioBluetooth"
                         android:layout_width="match_parent"
-                        android:layout_height="44dp"
+                        android:layout_height="42dp"
                         android:text="Только Bluetooth-гарнитура / авто"
                         android:textColor="@color/vn_text_primary"
                         android:textSize="14sp" />
@@ -91,11 +91,11 @@
             </LinearLayout>
         </com.google.android.material.card.MaterialCardView>
 
-        <!-- Quiet Hours & Screen Card -->
+        <!-- Call Behavior Card -->
         <com.google.android.material.card.MaterialCardView
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:layout_marginTop="14dp"
+            android:layout_marginTop="12dp"
             app:cardBackgroundColor="@color/vn_bg_surface"
             app:cardCornerRadius="20dp"
             app:cardElevation="0dp"
@@ -106,7 +106,132 @@
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:orientation="vertical"
-                android:padding="20dp">
+                android:padding="18dp">
+
+                <TextView
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:text="Пауза во время звонка"
+                    android:textColor="@color/vn_text_primary"
+                    android:textSize="15sp"
+                    android:textStyle="bold" />
+
+                <RadioGroup
+                    android:id="@+id/rgCallBehavior"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="8dp">
+
+                    <com.google.android.material.radiobutton.MaterialRadioButton
+                        android:id="@+id/rbCallSkip"
+                        android:layout_width="match_parent"
+                        android:layout_height="42dp"
+                        android:checked="true"
+                        android:text="Пропускать уведомления во время разговора"
+                        android:textColor="@color/vn_text_primary"
+                        android:textSize="14sp" />
+
+                    <com.google.android.material.radiobutton.MaterialRadioButton
+                        android:id="@+id/rbCallDelay"
+                        android:layout_width="match_parent"
+                        android:layout_height="42dp"
+                        android:text="Отложить и озвучить после звонка"
+                        android:textColor="@color/vn_text_primary"
+                        android:textSize="14sp" />
+                </RadioGroup>
+            </LinearLayout>
+        </com.google.android.material.card.MaterialCardView>
+
+        <!-- Screen On & Audio Stream Card -->
+        <com.google.android.material.card.MaterialCardView
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="12dp"
+            app:cardBackgroundColor="@color/vn_bg_surface"
+            app:cardCornerRadius="20dp"
+            app:cardElevation="0dp"
+            app:strokeColor="@color/vn_border_hairline"
+            app:strokeWidth="1dp">
+
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:orientation="vertical"
+                android:padding="18dp">
+
+                <com.google.android.material.materialswitch.MaterialSwitch
+                    android:id="@+id/switchSkipScreenOn"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:text="Не озвучивать, если экран включён"
+                    android:textColor="@color/vn_text_primary"
+                    android:textSize="15sp"
+                    android:textStyle="bold" />
+
+                <View
+                    android:layout_width="match_parent"
+                    android:layout_height="1dp"
+                    android:layout_marginVertical="12dp"
+                    android:background="@color/vn_border_hairline" />
+
+                <TextView
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:text="Канал громкости речи"
+                    android:textColor="@color/vn_text_primary"
+                    android:textSize="15sp"
+                    android:textStyle="bold" />
+
+                <RadioGroup
+                    android:id="@+id/rgAudioStream"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="6dp">
+
+                    <com.google.android.material.radiobutton.MaterialRadioButton
+                        android:id="@+id/rbStreamNotification"
+                        android:layout_width="match_parent"
+                        android:layout_height="40dp"
+                        android:checked="true"
+                        android:text="Уведомления (стандартно)"
+                        android:textColor="@color/vn_text_primary"
+                        android:textSize="14sp" />
+
+                    <com.google.android.material.radiobutton.MaterialRadioButton
+                        android:id="@+id/rbStreamMusic"
+                        android:layout_width="match_parent"
+                        android:layout_height="40dp"
+                        android:text="Мультимедиа (рекомендуется для Bluetooth)"
+                        android:textColor="@color/vn_text_primary"
+                        android:textSize="14sp" />
+
+                    <com.google.android.material.radiobutton.MaterialRadioButton
+                        android:id="@+id/rbStreamAlarm"
+                        android:layout_width="match_parent"
+                        android:layout_height="40dp"
+                        android:text="Будильник (слышно даже при тихих уведомлениях)"
+                        android:textColor="@color/vn_text_primary"
+                        android:textSize="14sp" />
+                </RadioGroup>
+            </LinearLayout>
+        </com.google.android.material.card.MaterialCardView>
+
+        <!-- Quiet Hours Card -->
+        <com.google.android.material.card.MaterialCardView
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="12dp"
+            app:cardBackgroundColor="@color/vn_bg_surface"
+            app:cardCornerRadius="20dp"
+            app:cardElevation="0dp"
+            app:strokeColor="@color/vn_border_hairline"
+            app:strokeWidth="1dp">
+
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:orientation="vertical"
+                android:padding="18dp">
 
                 <com.google.android.material.materialswitch.MaterialSwitch
                     android:id="@+id/switchQuietHours"
@@ -149,88 +274,6 @@
                         app:cornerRadius="12dp"
                         app:strokeColor="@color/vn_border_hairline" />
                 </LinearLayout>
-
-                <View
-                    android:layout_width="match_parent"
-                    android:layout_height="1dp"
-                    android:layout_marginVertical="14dp"
-                    android:background="@color/vn_border_hairline" />
-
-                <com.google.android.material.materialswitch.MaterialSwitch
-                    android:id="@+id/switchSkipScreenOn"
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:text="Не озвучивать при включённом экране"
-                    android:textColor="@color/vn_text_primary"
-                    android:textSize="15sp"
-                    android:textStyle="bold" />
-
-                <TextView
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:layout_marginTop="2dp"
-                    android:text="Не отвлекать голосом, если вы уже смотрите на экран"
-                    android:textColor="@color/vn_text_secondary"
-                    android:textSize="12sp" />
-            </LinearLayout>
-        </com.google.android.material.card.MaterialCardView>
-
-        <!-- Audio Stream Card -->
-        <com.google.android.material.card.MaterialCardView
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:layout_marginTop="14dp"
-            app:cardBackgroundColor="@color/vn_bg_surface"
-            app:cardCornerRadius="20dp"
-            app:cardElevation="0dp"
-            app:strokeColor="@color/vn_border_hairline"
-            app:strokeWidth="1dp">
-
-            <LinearLayout
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:orientation="vertical"
-                android:padding="20dp">
-
-                <TextView
-                    android:layout_width="wrap_content"
-                    android:layout_height="wrap_content"
-                    android:text="Аудиопоток (канал громкости)"
-                    android:textColor="@color/vn_text_primary"
-                    android:textSize="15sp"
-                    android:textStyle="bold" />
-
-                <RadioGroup
-                    android:id="@+id/rgAudioStream"
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:layout_marginTop="10dp">
-
-                    <com.google.android.material.radiobutton.MaterialRadioButton
-                        android:id="@+id/rbStreamNotification"
-                        android:layout_width="match_parent"
-                        android:layout_height="44dp"
-                        android:checked="true"
-                        android:text="Уведомления (стандартный)"
-                        android:textColor="@color/vn_text_primary"
-                        android:textSize="14sp" />
-
-                    <com.google.android.material.radiobutton.MaterialRadioButton
-                        android:id="@+id/rbStreamMusic"
-                        android:layout_width="match_parent"
-                        android:layout_height="44dp"
-                        android:text="Медиа (лучше для Bluetooth и без звука пика)"
-                        android:textColor="@color/vn_text_primary"
-                        android:textSize="14sp" />
-
-                    <com.google.android.material.radiobutton.MaterialRadioButton
-                        android:id="@+id/rbStreamAlarm"
-                        android:layout_width="match_parent"
-                        android:layout_height="44dp"
-                        android:text="Будильник (максимальная слышимость)"
-                        android:textColor="@color/vn_text_primary"
-                        android:textSize="14sp" />
-                </RadioGroup>
             </LinearLayout>
         </com.google.android.material.card.MaterialCardView>
 
@@ -238,7 +281,7 @@
             android:id="@+id/btnSaveAudioQuiet"
             android:layout_width="match_parent"
             android:layout_height="54dp"
-            android:layout_marginTop="24dp"
+            android:layout_marginTop="20dp"
             android:text="Сохранить настройки"
             android:textAllCaps="false"
             android:textSize="15sp"

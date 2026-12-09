@@ -144,6 +144,10 @@ class MainActivity : AppCompatActivity() {
             startActivity(Intent(this, VoiceSettingsActivity::class.java))
         }
 
+        findViewById<View>(R.id.btn_message_filters).setOnClickListener {
+            startActivity(Intent(this, MessageFiltersActivity::class.java))
+        }
+
         findViewById<View>(R.id.btn_audio_quiet).setOnClickListener {
             startActivity(Intent(this, AudioQuietActivity::class.java))
         }
@@ -165,8 +169,20 @@ class MainActivity : AppCompatActivity() {
         switchMasterVoice.isChecked = VoiceNotifyState.isMasterEnabled(this)
         updateServiceStatus()
         updateBatteryStatus()
+        updateTilesSubtitles()
         checkSubscriptionStatus()
         VoiceNotifyState.syncTileAndWidget(this)
+    }
+
+    private fun updateTilesSubtitles() {
+        val prefs = getSharedPreferences("VoiceNotifyPrefs", Context.MODE_PRIVATE)
+        val speakText = prefs.getBoolean("speak_message_text", false)
+        findViewById<TextView>(R.id.tvFiltersTileSubtitle)?.text = if (speakText) {
+            val count = (prefs.getStringSet("text_enabled_apps", emptySet()) ?: emptySet()).size
+            "Текст включён ($count прил.) · стоп-слова"
+        } else {
+            "Чтение текста и стоп-слова"
+        }
     }
 
     private fun requestNotificationPermissionIfNeeded() {

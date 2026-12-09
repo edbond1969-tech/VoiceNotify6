@@ -8,6 +8,7 @@ import android.widget.RadioGroup
 import android.widget.Toast
 import androidx.appcompat.app.AppCompatActivity
 import com.google.android.material.materialswitch.MaterialSwitch
+import java.util.Locale
 
 class AudioQuietActivity : AppCompatActivity() {
 
@@ -21,9 +22,10 @@ class AudioQuietActivity : AppCompatActivity() {
 
         val prefs = getSharedPreferences("VoiceNotifyPrefs", Context.MODE_PRIVATE)
         val rgAudioOutput = findViewById<RadioGroup>(R.id.rgAudioOutput)
+        val rgCallBehavior = findViewById<RadioGroup>(R.id.rgCallBehavior)
+        val switchSkipScreenOn = findViewById<MaterialSwitch>(R.id.switchSkipScreenOn)
         val rgAudioStream = findViewById<RadioGroup>(R.id.rgAudioStream)
         val switchQuietHours = findViewById<MaterialSwitch>(R.id.switchQuietHours)
-        val switchSkipScreenOn = findViewById<MaterialSwitch>(R.id.switchSkipScreenOn)
         val btnQuietStart = findViewById<Button>(R.id.btnQuietStart)
         val btnQuietEnd = findViewById<Button>(R.id.btnQuietEnd)
         val btnSaveAudioQuiet = findViewById<Button>(R.id.btnSaveAudioQuiet)
@@ -34,6 +36,13 @@ class AudioQuietActivity : AppCompatActivity() {
             else -> rgAudioOutput.check(R.id.rbAudioAll)
         }
 
+        when (prefs.getString("call_behavior", "skip")) {
+            "delay_after_call" -> rgCallBehavior.check(R.id.rbCallDelay)
+            else -> rgCallBehavior.check(R.id.rbCallSkip)
+        }
+
+        switchSkipScreenOn.isChecked = prefs.getBoolean("skip_when_screen_on", false)
+
         when (prefs.getString("tts_audio_stream", "notification")) {
             "music" -> rgAudioStream.check(R.id.rbStreamMusic)
             "alarm" -> rgAudioStream.check(R.id.rbStreamAlarm)
@@ -43,37 +52,25 @@ class AudioQuietActivity : AppCompatActivity() {
         quietStartMin = prefs.getInt("quiet_start_min", 23 * 60)
         quietEndMin = prefs.getInt("quiet_end_min", 7 * 60)
         switchQuietHours.isChecked = prefs.getBoolean("quiet_enabled", false)
-        switchSkipScreenOn.isChecked = prefs.getBoolean("skip_when_screen_on", false)
 
-        fun formatMinutes(total: Int): String = String.format("%02d:%02d", total / 60, total % 60)
+        fun formatMinutes(total: Int): String =
+            String.format(Locale.US, "%02d:%02d", total / 60, total % 60)
 
-        btnQuietStart.text = "С ${formatMinutes(quietStartMin)}"
-        btnQuietEnd.text = "До ${formatMinutes(quietEndMin)}"
+        btnQuietStart.text = "С " + formatMinutes(quietStartMin)
+        btnQuietEnd.text = "До " + formatMinutes(quietEndMin)
 
         btnQuietStart.setOnClickListener {
-            TimePickerDialog(
-                this,
-                { _, h, m ->
-                    quietStartMin = h * 60 + m
-                    btnQuietStart.text = "С ${formatMinutes(quietStartMin)}"
-                },
-                quietStartMin / 60,
-                quietStartMin % 60,
-                true
-            ).show()
+            TimePickerDialog(this, { _, h, m ->
+                quietStartMin = h * 60 + m
+                btnQuietStart.text = "С " + formatMinutes(quietStartMin)
+            }, quietStartMin / 60, quietStartMin % 60, true).show()
         }
 
         btnQuietEnd.setOnClickListener {
-            TimePickerDialog(
-                this,
-                { _, h, m ->
-                    quietEndMin = h * 60 + m
-                    btnQuietEnd.text = "До ${formatMinutes(quietEndMin)}"
-                },
-                quietEndMin / 60,
-                quietEndMin % 60,
-                true
-            ).show()
+            TimePickerDialog(this, { _, h, m ->
+                quietEndMin = h * 60 + m
+                btnQuietEnd.text = "До " + formatMinutes(quietEndMin)
+            }, quietEndMin / 60, quietEndMin % 60, true).show()
         }
 
         btnSaveAudioQuiet.setOnClickListener {
@@ -81,6 +78,10 @@ class AudioQuietActivity : AppCompatActivity() {
                 R.id.rbAudioHeadphones -> "headphones_only"
                 R.id.rbAudioBluetooth -> "bluetooth_only"
                 else -> "all"
+            }
+            val callBehavior = when (rgCallBehavior.checkedRadioButtonId) {
+                R.id.rbCallDelay -> "delay_after_call"
+                else -> "skip"
             }
             val audioStream = when (rgAudioStream.checkedRadioButtonId) {
                 R.id.rbStreamMusic -> "music"
@@ -90,9 +91,10 @@ class AudioQuietActivity : AppCompatActivity() {
 
             prefs.edit()
                 .putString("audio_route_rule", audioRule)
+                .putString("call_behavior", callBehavior)
+                .putBoolean("skip_when_screen_on", switchSkipScreenOn.isChecked)
                 .putString("tts_audio_stream", audioStream)
                 .putBoolean("quiet_enabled", switchQuietHours.isChecked)
-                .putBoolean("skip_when_screen_on", switchSkipScreenOn.isChecked)
                 .putInt("quiet_start_min", quietStartMin)
                 .putInt("quiet_end_min", quietEndMin)
                 .apply()
