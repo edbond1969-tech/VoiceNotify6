@@ -9,13 +9,14 @@ import android.media.AudioManager
 import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
+import android.os.PowerManager
 import android.speech.tts.TextToSpeech
 import android.speech.tts.UtteranceProgressListener
 import android.util.Log
-import java.util.Collections
 import java.util.LinkedList
 import java.util.Locale
 import java.util.concurrent.ConcurrentHashMap
+import java.util.concurrent.atomic.AtomicInteger
 import java.util.concurrent.atomic.AtomicLong
 
 class VoiceNotifyApp : Application(), TextToSpeech.OnInitListener {
@@ -29,14 +30,31 @@ class VoiceNotifyApp : Application(), TextToSpeech.OnInitListener {
     @Volatile
     private var isInitializing = false
 
-    private val pendingQueue = Collections.synchronizedList(LinkedList<PendingPhrase>())
+    private val pendingQueue = LinkedList<PendingPhrase>()
     private val activeUtterances = ConcurrentHashMap.newKeySet<String>()
     private val retriedUtterances = ConcurrentHashMap<String, PendingPhrase>()
     private val utteranceCounter = AtomicLong(0L)
+    private val pendingDelayedPosts = AtomicInteger(0)
 
     private var audioManager: AudioManager? = null
     private var currentFocusRequest: AudioFocusRequest? = null
     private val focusChangeListener = AudioManager.OnAudioFocusChangeListener { }
+
+    private val wakeLockSync = Any()
+    private var speechWakeLock: PowerManager.WakeLock? = null
+
+    private val speechWatchdogRunnable = Runnable {
+        if (activeUtterances.isNotEmpty() || pendingQueue.isNotEmpty()) {
+            Log.w(TAG, "Таймаут озвучки: очищаем зависшие фразы и отпускаем WakeLock")
+            activeUtterances.clear()
+            retriedUtterances.clear()
+            synchronized(pendingQueue) {
+                pendingQueue.clear()
+            }
+            abandonAudioFocus()
+        }
+        releaseSpeechWakeLockNow()
+    }
 
     private data class PendingPhrase(
         val text: String,
@@ -47,7 +65,48 @@ class VoiceNotifyApp : Application(), TextToSpeech.OnInitListener {
     override fun onCreate() {
         super.onCreate()
         audioManager = getSystemService(Context.AUDIO_SERVICE) as? AudioManager
+        val pm = getSystemService(Context.POWER_SERVICE) as? PowerManager
+        speechWakeLock = pm?.newWakeLock(
+            PowerManager.PARTIAL_WAKE_LOCK,
+            "$packageName:SpeechWakeLock"
+        )?.apply {
+            setReferenceCounted(false)
+        }
         initTtsEngine()
+    }
+
+    fun holdSpeechWakeLock(timeoutMs: Long = 25_000L) {
+        val safeTimeout = timeoutMs.coerceIn(3_000L, 45_000L)
+        synchronized(wakeLockSync) {
+            try {
+                speechWakeLock?.acquire(safeTimeout)
+            } catch (e: Exception) {
+                Log.w(TAG, "Не удалось захватить WakeLock", e)
+            }
+        }
+        mainHandler.removeCallbacks(speechWatchdogRunnable)
+        mainHandler.postDelayed(speechWatchdogRunnable, safeTimeout)
+    }
+
+    fun releaseSpeechWakeLockIfIdle() {
+        val hasPending = synchronized(pendingQueue) { pendingQueue.isNotEmpty() }
+        if (activeUtterances.isEmpty() && !hasPending && pendingDelayedPosts.get() <= 0) {
+            mainHandler.removeCallbacks(speechWatchdogRunnable)
+            releaseSpeechWakeLockNow()
+        }
+    }
+
+    private fun releaseSpeechWakeLockNow() {
+        synchronized(wakeLockSync) {
+            try {
+                val wl = speechWakeLock
+                if (wl != null && wl.isHeld) {
+                    wl.release()
+                }
+            } catch (e: Exception) {
+                Log.w(TAG, "Ошибка освобождения WakeLock", e)
+            }
+        }
     }
 
     private fun initTtsEngine() {
@@ -66,6 +125,7 @@ class VoiceNotifyApp : Application(), TextToSpeech.OnInitListener {
         } catch (e: Exception) {
             isInitializing = false
             Log.e(TAG, "Ошибка создания TextToSpeech", e)
+            releaseSpeechWakeLockIfIdle()
         }
     }
 
@@ -90,6 +150,10 @@ class VoiceNotifyApp : Application(), TextToSpeech.OnInitListener {
         if (status != TextToSpeech.SUCCESS) {
             isTtsReady = false
             Log.e(TAG, "Не удалось инициализировать TTS: status=$status")
+            synchronized(pendingQueue) {
+                pendingQueue.clear()
+            }
+            releaseSpeechWakeLockIfIdle()
             return
         }
 
@@ -108,6 +172,7 @@ class VoiceNotifyApp : Application(), TextToSpeech.OnInitListener {
         } catch (e: Exception) {
             isTtsReady = false
             Log.e(TAG, "Ошибка настройки TTS в onInit", e)
+            releaseSpeechWakeLockIfIdle()
         }
     }
 
@@ -120,8 +185,12 @@ class VoiceNotifyApp : Application(), TextToSpeech.OnInitListener {
                     activeUtterances.remove(utteranceId)
                     retriedUtterances.remove(utteranceId)
                 }
-                if (activeUtterances.isEmpty()) {
-                    mainHandler.post { abandonAudioFocus() }
+                val hasPending = synchronized(pendingQueue) { pendingQueue.isNotEmpty() }
+                if (activeUtterances.isEmpty() && !hasPending) {
+                    mainHandler.post {
+                        abandonAudioFocus()
+                        releaseSpeechWakeLockIfIdle()
+                    }
                 }
             }
 
@@ -141,22 +210,35 @@ class VoiceNotifyApp : Application(), TextToSpeech.OnInitListener {
             activeUtterances.remove(utteranceId)
             val failed = retriedUtterances.remove(utteranceId)
             if (failed != null && !failed.retried && failed.silenceMs == 0L) {
-                pendingQueue.add(PendingPhrase(failed.text, retried = true))
+                synchronized(pendingQueue) {
+                    pendingQueue.add(PendingPhrase(failed.text, retried = true))
+                }
                 restartTtsEngine()
                 return
             }
         }
-        if (activeUtterances.isEmpty()) {
-            mainHandler.post { abandonAudioFocus() }
+        val hasPending = synchronized(pendingQueue) { pendingQueue.isNotEmpty() }
+        if (activeUtterances.isEmpty() && !hasPending) {
+            mainHandler.post {
+                abandonAudioFocus()
+                releaseSpeechWakeLockIfIdle()
+            }
         }
     }
 
     @JvmOverloads
     fun speakAppName(text: String, delayMs: Long = 0L) {
         val cleanText = text.trim()
-        if (cleanText.isEmpty()) return
+        if (cleanText.isEmpty()) {
+            releaseSpeechWakeLockIfIdle()
+            return
+        }
+
+        holdSpeechWakeLock(delayMs + 25_000L)
+        pendingDelayedPosts.incrementAndGet()
 
         val task = Runnable {
+            pendingDelayedPosts.decrementAndGet()
             speakInternal(PendingPhrase(cleanText, retried = false))
         }
         if (delayMs > 0L) {
@@ -170,9 +252,16 @@ class VoiceNotifyApp : Application(), TextToSpeech.OnInitListener {
     fun speakNotification(headerText: String, bodyText: String? = null, delayMs: Long = 0L) {
         val cleanHeader = headerText.trim()
         val cleanBody = bodyText?.trim().orEmpty()
-        if (cleanHeader.isEmpty() && cleanBody.isEmpty()) return
+        if (cleanHeader.isEmpty() && cleanBody.isEmpty()) {
+            releaseSpeechWakeLockIfIdle()
+            return
+        }
+
+        holdSpeechWakeLock(delayMs + 25_000L)
+        pendingDelayedPosts.incrementAndGet()
 
         val task = Runnable {
+            pendingDelayedPosts.decrementAndGet()
             if (cleanHeader.isNotEmpty()) {
                 speakInternal(PendingPhrase(text = cleanHeader))
             }
@@ -218,7 +307,10 @@ class VoiceNotifyApp : Application(), TextToSpeech.OnInitListener {
 
     fun stopSpeaking() {
         mainHandler.removeCallbacksAndMessages(null)
-        pendingQueue.clear()
+        pendingDelayedPosts.set(0)
+        synchronized(pendingQueue) {
+            pendingQueue.clear()
+        }
         activeUtterances.clear()
         retriedUtterances.clear()
         try {
@@ -226,10 +318,11 @@ class VoiceNotifyApp : Application(), TextToSpeech.OnInitListener {
         } catch (_: Exception) {
         }
         abandonAudioFocus()
+        releaseSpeechWakeLockNow()
     }
 
     private fun flushPendingQueue() {
-        while (pendingQueue.isNotEmpty()) {
+        while (true) {
             val next = synchronized(pendingQueue) {
                 if (pendingQueue.isNotEmpty()) pendingQueue.removeAt(0) else null
             } ?: break
@@ -238,9 +331,13 @@ class VoiceNotifyApp : Application(), TextToSpeech.OnInitListener {
     }
 
     private fun speakInternal(phrase: PendingPhrase) {
+        holdSpeechWakeLock(25_000L)
+
         val engine = tts
         if (engine == null || !isTtsReady) {
-            pendingQueue.add(phrase)
+            synchronized(pendingQueue) {
+                pendingQueue.add(phrase)
+            }
             if (!isInitializing) {
                 initTtsEngine()
             }
@@ -260,8 +357,10 @@ class VoiceNotifyApp : Application(), TextToSpeech.OnInitListener {
                 )
                 if (res != TextToSpeech.SUCCESS) {
                     activeUtterances.remove(utteranceId)
+                    releaseSpeechWakeLockIfIdle()
                 }
             } catch (_: Exception) {
+                releaseSpeechWakeLockIfIdle()
             }
             return
         }
@@ -310,19 +409,25 @@ class VoiceNotifyApp : Application(), TextToSpeech.OnInitListener {
                 activeUtterances.remove(utteranceId)
                 retriedUtterances.remove(utteranceId)
                 if (!phrase.retried) {
-                    pendingQueue.add(PendingPhrase(phrase.text, retried = true))
+                    synchronized(pendingQueue) {
+                        pendingQueue.add(PendingPhrase(phrase.text, retried = true))
+                    }
                     restartTtsEngine()
                 } else if (activeUtterances.isEmpty()) {
                     abandonAudioFocus()
+                    releaseSpeechWakeLockIfIdle()
                 }
             }
         } catch (e: Exception) {
             Log.e(TAG, "Ошибка в speakInternal", e)
             if (!phrase.retried) {
-                pendingQueue.add(PendingPhrase(phrase.text, retried = true))
+                synchronized(pendingQueue) {
+                    pendingQueue.add(PendingPhrase(phrase.text, retried = true))
+                }
                 restartTtsEngine()
             } else if (activeUtterances.isEmpty()) {
                 abandonAudioFocus()
+                releaseSpeechWakeLockIfIdle()
             }
         }
     }

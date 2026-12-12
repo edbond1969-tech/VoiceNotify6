@@ -59,7 +59,7 @@ class MainActivity : AppCompatActivity() {
         setContentView(R.layout.activity_main)
 
         TrialManager.initTrial(this)
-        if (savedInstanceState == null) {
+        if (!TrialManager.IS_FREE_TEST_MODE && savedInstanceState == null) {
             intentInteractor.proceedIntent(intent)
         }
 
@@ -155,15 +155,19 @@ class MainActivity : AppCompatActivity() {
             startActivity(Intent(this, AudioQuietActivity::class.java))
         }
 
-        RuStoreBillingHelper.syncPurchases(this) {
-            checkSubscriptionStatus()
+        if (!TrialManager.IS_FREE_TEST_MODE) {
+            RuStoreBillingHelper.syncPurchases(this) {
+                checkSubscriptionStatus()
+            }
         }
     }
 
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
         setIntent(intent)
-        intentInteractor.proceedIntent(intent)
+        if (!TrialManager.IS_FREE_TEST_MODE) {
+            intentInteractor.proceedIntent(intent)
+        }
     }
 
     override fun onResume() {
@@ -296,6 +300,12 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun checkSubscriptionStatus() {
+        if (TrialManager.IS_FREE_TEST_MODE) {
+            tvProBadge.visibility = View.GONE
+            cardSubscription.visibility = View.GONE
+            return
+        }
+
         if (TrialManager.isPro(this)) {
             tvProBadge.visibility = View.VISIBLE
             cardSubscription.visibility = View.GONE
@@ -318,6 +328,8 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun launchRuStorePurchase() {
+        if (TrialManager.IS_FREE_TEST_MODE) return
+
         btnBuyPro.isEnabled = false
         RuStoreBillingHelper.startProPurchase(
             context = this,

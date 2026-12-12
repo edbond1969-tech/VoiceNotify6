@@ -3,6 +3,7 @@
     xmlns:tools="http://schemas.android.com/tools">
 
     <uses-permission android:name="android.permission.INTERNET" />
+    <uses-permission android:name="android.permission.WAKE_LOCK" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_SPECIAL_USE" />
     <uses-permission android:name="android.permission.REQUEST_IGNORE_BATTERY_OPTIMIZATIONS" />
@@ -36,7 +37,6 @@
         <meta-data
             android:name="console_app_id_value"
             android:value="ВСТАВЬТЕ_ID_ПРИЛОЖЕНИЯ_ИЗ_RUSTORE" />
-
         <meta-data
             android:name="sdk_pay_scheme_value"
             android:value="voicenotifypay" />
@@ -143,5 +143,4 @@
             </intent-filter>
         </receiver>
     </application>
-
 </manifest>

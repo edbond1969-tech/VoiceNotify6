@@ -1,6 +1,8 @@
 package ru.ebond.voicenotify
 
 import android.app.Notification
+import android.app.NotificationManager
+import android.content.ComponentName
 import android.content.Context
 import android.content.SharedPreferences
 import android.media.AudioDeviceInfo
@@ -14,11 +16,18 @@ import android.service.notification.NotificationListenerService
 import android.service.notification.StatusBarNotification
 import android.util.Log
 import java.util.Calendar
-import java.util.concurrent.ConcurrentHashMap
 
 class NotificationListener : NotificationListenerService() {
 
-    private val lastSpokenTimestamps = ConcurrentHashMap<String, Long>()
+    private val dedupLock = Any()
+    private val activeNotificationsMap = HashMap<String, ActiveNotificationRecord>()
+    private val lastContentTimestamps = HashMap<String, Long>()
+    private val lastBodyTimestampsByPkg = HashMap<String, Long>()
+    private val lastSpokenPhraseTimestamps = HashMap<String, Long>()
+    private val lastNonGenericPkgTimestamps = HashMap<String, Long>()
+    private val pendingGenericByPkg = HashMap<String, PendingGenericSpeak>()
+    private val pendingSpeakTasks = HashSet<Runnable>()
+
     private val mainHandler = Handler(Looper.getMainLooper())
     private val deferredAfterCallQueue = mutableListOf<DeferredNotification>()
     private var isMonitoringCallEnd = false
@@ -26,6 +35,18 @@ class NotificationListener : NotificationListenerService() {
     private data class DeferredNotification(
         val header: String,
         val body: String?
+    )
+
+    private data class ActiveNotificationRecord(
+        val whenTimestamp: Long,
+        val normSender: String,
+        val normBody: String,
+        val postedAt: Long
+    )
+
+    private data class PendingGenericSpeak(
+        val runnable: Runnable,
+        val spokenKey: String
     )
 
     private val builtInAppNames = mapOf(
@@ -65,9 +86,39 @@ class NotificationListener : NotificationListenerService() {
         }
     }
 
+    override fun onListenerConnected() {
+        super.onListenerConnected()
+        if (VoiceNotifyState.isMasterEnabled(this)) {
+            VoiceNotifyState.startKeepAliveSafe(this)
+        }
+    }
+
+    override fun onListenerDisconnected() {
+        super.onListenerDisconnected()
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N) {
+            try {
+                requestRebind(ComponentName(this, NotificationListener::class.java))
+            } catch (_: Exception) {
+            }
+        }
+    }
+
     override fun onDestroy() {
         mainHandler.removeCallbacks(callMonitorRunnable)
+        synchronized(dedupLock) {
+            pendingSpeakTasks.forEach { mainHandler.removeCallbacks(it) }
+            pendingSpeakTasks.clear()
+            pendingGenericByPkg.clear()
+        }
+        (application as? VoiceNotifyApp)?.releaseSpeechWakeLockIfIdle()
         super.onDestroy()
+    }
+
+    override fun onNotificationRemoved(sbn: StatusBarNotification?) {
+        val key = sbn?.key ?: return
+        synchronized(dedupLock) {
+            activeNotificationsMap.remove(key)
+        }
     }
 
     override fun onNotificationPosted(sbn: StatusBarNotification?) {
@@ -76,13 +127,24 @@ class NotificationListener : NotificationListenerService() {
         if (pkg == packageName) return
 
         val notification = sbn.notification ?: return
-        if ((notification.flags and Notification.FLAG_ONGOING_EVENT) != 0) return
+        if (sbn.isOngoing || (notification.flags and Notification.FLAG_ONGOING_EVENT) != 0) return
+        if ((notification.flags and Notification.FLAG_FOREGROUND_SERVICE) != 0) return
         if ((notification.flags and Notification.FLAG_GROUP_SUMMARY) != 0) return
+        if (notification.category == Notification.CATEGORY_PROGRESS) return
+
+        val ranking = Ranking()
+        if (currentRanking?.getRanking(sbn.key, ranking) == true) {
+            if (ranking.importance == NotificationManager.IMPORTANCE_NONE ||
+                ranking.importance == NotificationManager.IMPORTANCE_MIN
+            ) {
+                return
+            }
+        }
 
         if (!VoiceNotifyState.isMasterEnabled(this)) return
 
         if (!TrialManager.isAccessAllowed(this)) {
-            Log.d("VoiceNotify", "3-дневный триал завершён: без оплаты не озвучиваем")
+            Log.d("VoiceNotify", "7-дневный триал завершён: без оплаты не озвучиваем")
             return
         }
 
@@ -107,6 +169,12 @@ class NotificationListener : NotificationListenerService() {
         }
 
         val extras = notification.extras ?: Bundle.EMPTY
+        if (extras.getBoolean(Notification.EXTRA_PROGRESS_INDETERMINATE, false) ||
+            extras.getInt(Notification.EXTRA_PROGRESS_MAX, 0) > 0
+        ) {
+            return
+        }
+
         val rawSender = extractSenderName(extras)
         val rawBody = extractMessageBody(extras)
 
@@ -134,13 +202,12 @@ class NotificationListener : NotificationListenerService() {
             return
         }
 
-        val now = System.currentTimeMillis()
-        val dedupKey = "$pkg|$rawSender|$rawBody"
-        val prevTimestamp = lastSpokenTimestamps[dedupKey] ?: 0L
-        if (now - prevTimestamp < 3000L) {
-            return
-        }
-        lastSpokenTimestamps[dedupKey] = now
+        val normSender = normalizeSenderForDedup(cleanSender, appName)
+        val normBody = normalizeBodyForDedup(rawBody, cleanSender)
+        val isGeneric = isGenericNotification(cleanSender, normBody, appName)
+        val sbnKey = sbn.key
+        val notifWhen = notification.`when`
+        val onlyAlertOnce = (notification.flags and Notification.FLAG_ONLY_ALERT_ONCE) != 0
 
         val headerPhrase = buildSpokenPhraseWithContact(prefs, cleanSender, matchedContactKey, appName)
 
@@ -178,19 +245,146 @@ class NotificationListener : NotificationListenerService() {
             }
         }
 
-        if (isInCallNow(this)) {
-            val callBehavior = prefs.getString("call_behavior", "skip") ?: "skip"
-            if (callBehavior == "delay_after_call") {
-                synchronized(deferredAfterCallQueue) {
-                    if (deferredAfterCallQueue.size >= 5) {
-                        deferredAfterCallQueue.removeAt(0)
-                    }
-                    deferredAfterCallQueue.add(DeferredNotification(headerPhrase, bodyToSpeak))
-                    if (!isMonitoringCallEnd) {
-                        isMonitoringCallEnd = true
-                        mainHandler.postDelayed(callMonitorRunnable, 1500L)
+        val contentKey = "$pkg|$normSender|$normBody"
+        val bodyKey = "$pkg|$normBody"
+        val spokenKey = "$pkg|$headerPhrase|${bodyToSpeak.orEmpty()}"
+        val waitForSystemSound = prefs.getBoolean("wait_for_system_sound", true)
+        val preSpeechDelayMs = if (waitForSystemSound) 1450L else 450L
+
+        var scheduledTask: Runnable? = null
+        var canceledPendingTask: Runnable? = null
+
+        synchronized(dedupLock) {
+            val now = System.currentTimeMillis()
+            pruneDedupCaches(now)
+
+            val prevActive = activeNotificationsMap[sbnKey]
+            if (prevActive != null) {
+                val sameWhen = notifWhen > 0L && notifWhen == prevActive.whenTimestamp
+                val sameOrEmptyBody = normBody == prevActive.normBody || normBody.isEmpty() || isGeneric
+                if (onlyAlertOnce && (sameWhen || sameOrEmptyBody)) {
+                    Log.d("VoiceNotify", "Пропуск тихого обновления $sbnKey")
+                    return
+                }
+                if (sameWhen && sameOrEmptyBody) {
+                    Log.d("VoiceNotify", "Пропуск обновления с тем же временем $sbnKey")
+                    return
+                }
+                if (normSender == prevActive.normSender &&
+                    normBody == prevActive.normBody &&
+                    now - prevActive.postedAt < CONTENT_DEDUP_MS
+                ) {
+                    Log.d("VoiceNotify", "Пропуск повторной публикации $sbnKey")
+                    return
+                }
+            }
+
+            if (normBody.isNotEmpty() || normSender.isNotEmpty()) {
+                val prevContentTime = lastContentTimestamps[contentKey] ?: 0L
+                if (now - prevContentTime < CONTENT_DEDUP_MS) {
+                    Log.d("VoiceNotify", "Пропуск дубликата содержимого $contentKey")
+                    return
+                }
+            }
+
+            if (!isGeneric && normBody.length >= 8) {
+                val prevBodyTime = lastBodyTimestampsByPkg[bodyKey] ?: 0L
+                if (now - prevBodyTime < CONTENT_DEDUP_MS) {
+                    Log.d("VoiceNotify", "Пропуск дубликата текста сообщения для $pkg")
+                    return
+                }
+            }
+
+            if (isGeneric) {
+                val lastRealTime = lastNonGenericPkgTimestamps[pkg] ?: 0L
+                if (now - lastRealTime < GENERIC_SUPPRESS_AFTER_REAL_MS) {
+                    Log.d("VoiceNotify", "Пропуск сводного/пустого уведомления $pkg после детального")
+                    return
+                }
+                if (pendingGenericByPkg.containsKey(pkg)) {
+                    Log.d("VoiceNotify", "Пропуск дублирующего сводного уведомления $pkg")
+                    return
+                }
+            }
+
+            val prevSpokenTime = lastSpokenPhraseTimestamps[spokenKey] ?: 0L
+            if (now - prevSpokenTime < SPOKEN_PHRASE_DEDUP_MS) {
+                Log.d("VoiceNotify", "Пропуск повторной озвучиваемой фразы $spokenKey")
+                return
+            }
+
+            activeNotificationsMap[sbnKey] = ActiveNotificationRecord(
+                whenTimestamp = notifWhen,
+                normSender = normSender,
+                normBody = normBody,
+                postedAt = now
+            )
+            if (normBody.isNotEmpty() || normSender.isNotEmpty()) {
+                lastContentTimestamps[contentKey] = now
+            }
+            if (!isGeneric && normBody.length >= 8) {
+                lastBodyTimestampsByPkg[bodyKey] = now
+            }
+            lastSpokenPhraseTimestamps[spokenKey] = now
+            if (!isGeneric) {
+                lastNonGenericPkgTimestamps[pkg] = now
+                val pendingGeneric = pendingGenericByPkg[pkg]
+                if (pendingGeneric != null && pendingGeneric.spokenKey != spokenKey) {
+                    pendingGenericByPkg.remove(pkg)
+                    pendingSpeakTasks.remove(pendingGeneric.runnable)
+                    canceledPendingTask = pendingGeneric.runnable
+                }
+            }
+
+            if (!isInCallNow(this)) {
+                val task = object : Runnable {
+                    override fun run() {
+                        val hasOtherPendingTasks: Boolean
+                        synchronized(dedupLock) {
+                            if (pendingGenericByPkg[pkg]?.runnable === this) {
+                                pendingGenericByPkg.remove(pkg)
+                            }
+                            pendingSpeakTasks.remove(this)
+                            hasOtherPendingTasks = pendingSpeakTasks.isNotEmpty()
+                        }
+
+                        val app = application as? VoiceNotifyApp ?: return
+                        if (!VoiceNotifyState.isMasterEnabled(this@NotificationListener)) {
+                            if (!hasOtherPendingTasks) app.releaseSpeechWakeLockIfIdle()
+                            return
+                        }
+                        if (isInCallNow(this@NotificationListener)) {
+                            val currentPrefs = getSharedPreferences("VoiceNotifyPrefs", Context.MODE_PRIVATE)
+                            val callBehavior = currentPrefs.getString("call_behavior", "skip") ?: "skip"
+                            if (callBehavior == "delay_after_call") {
+                                enqueueDeferredCall(headerPhrase, bodyToSpeak)
+                            }
+                            if (!hasOtherPendingTasks) app.releaseSpeechWakeLockIfIdle()
+                            return
+                        }
+                        app.speakNotification(
+                            headerPhrase,
+                            bodyToSpeak,
+                            delayMs = 0L
+                        )
                     }
                 }
+                pendingSpeakTasks.add(task)
+                if (isGeneric) {
+                    pendingGenericByPkg[pkg] = PendingGenericSpeak(task, spokenKey)
+                }
+                scheduledTask = task
+            }
+        }
+
+        if (canceledPendingTask != null) {
+            mainHandler.removeCallbacks(canceledPendingTask!!)
+        }
+
+        if (scheduledTask == null) {
+            val callBehavior = prefs.getString("call_behavior", "skip") ?: "skip"
+            if (callBehavior == "delay_after_call") {
+                enqueueDeferredCall(headerPhrase, bodyToSpeak)
                 Log.d("VoiceNotify", "Идёт звонок: отложено до окончания разговора")
             } else {
                 Log.d("VoiceNotify", "Пропуск: идёт телефонный разговор")
@@ -198,13 +392,95 @@ class NotificationListener : NotificationListenerService() {
             return
         }
 
-        val waitForSystemSound = prefs.getBoolean("wait_for_system_sound", true)
-        val preSpeechDelayMs = if (waitForSystemSound) 1450L else 450L
-        (application as VoiceNotifyApp).speakNotification(
-            headerPhrase,
-            bodyToSpeak,
-            delayMs = preSpeechDelayMs
-        )
+        // Удерживаем процессор до истечения задержки и завершения озвучки при выключенном экране
+        (application as? VoiceNotifyApp)?.holdSpeechWakeLock(preSpeechDelayMs + 25_000L)
+        mainHandler.postDelayed(scheduledTask!!, preSpeechDelayMs)
+    }
+
+    private fun enqueueDeferredCall(headerPhrase: String, bodyToSpeak: String?) {
+        synchronized(deferredAfterCallQueue) {
+            if (deferredAfterCallQueue.size >= 5) {
+                deferredAfterCallQueue.removeAt(0)
+            }
+            deferredAfterCallQueue.add(DeferredNotification(headerPhrase, bodyToSpeak))
+            if (!isMonitoringCallEnd) {
+                isMonitoringCallEnd = true
+                mainHandler.postDelayed(callMonitorRunnable, 1500L)
+            }
+        }
+    }
+
+    private fun pruneDedupCaches(now: Long) {
+        if (lastContentTimestamps.size > 128) {
+            lastContentTimestamps.entries.removeIf { now - it.value > CACHE_TTL_MS }
+        }
+        if (lastBodyTimestampsByPkg.size > 128) {
+            lastBodyTimestampsByPkg.entries.removeIf { now - it.value > CACHE_TTL_MS }
+        }
+        if (lastSpokenPhraseTimestamps.size > 128) {
+            lastSpokenPhraseTimestamps.entries.removeIf { now - it.value > CACHE_TTL_MS }
+        }
+        if (lastNonGenericPkgTimestamps.size > 64) {
+            lastNonGenericPkgTimestamps.entries.removeIf { now - it.value > CACHE_TTL_MS }
+        }
+        if (activeNotificationsMap.size > 128) {
+            activeNotificationsMap.entries.removeIf { now - it.value.postedAt > ACTIVE_TTL_MS }
+        }
+    }
+
+    private fun normalizeSenderForDedup(cleanSender: String, appName: String): String {
+        val trimmed = cleanSender.trim()
+        if (trimmed.isEmpty()) return ""
+        if (trimmed.equals(appName, ignoreCase = true) ||
+            trimmed.equals("Битрикс24", ignoreCase = true) ||
+            trimmed.equals("Bitrix24", ignoreCase = true)
+        ) {
+            return ""
+        }
+        return trimmed
+            .replace('ё', 'е')
+            .replace('Ё', 'Е')
+            .replace(Regex("\\s+"), " ")
+            .lowercase()
+    }
+
+    private fun normalizeBodyForDedup(rawBody: String, cleanSender: String): String {
+        var text = rawBody.trim()
+        if (cleanSender.isNotEmpty() && text.startsWith("$cleanSender:", ignoreCase = true)) {
+            text = text.substring(cleanSender.length + 1).trim()
+        }
+        return text
+            .replace('ё', 'е')
+            .replace('Ё', 'Е')
+            .replace(Regex("\\s+"), " ")
+            .lowercase()
+    }
+
+    private fun isGenericNotification(
+        cleanSender: String,
+        normBody: String,
+        appName: String
+    ): Boolean {
+        val senderIsApp = cleanSender.isEmpty() ||
+                cleanSender.equals(appName, ignoreCase = true) ||
+                cleanSender.equals("Битрикс24", ignoreCase = true) ||
+                cleanSender.equals("Bitrix24", ignoreCase = true)
+        if (!senderIsApp) return false
+        return normBody.isEmpty() || isGenericSummaryBody(normBody)
+    }
+
+    private fun isGenericSummaryBody(normBody: String): Boolean {
+        return normBody == "новое сообщение" ||
+                normBody == "новых сообщений" ||
+                normBody == "новое уведомление" ||
+                normBody == "новых уведомлений" ||
+                normBody == "new message" ||
+                normBody == "new messages" ||
+                normBody.matches(Regex("^\\d+\\s+нов(ое|ых|ые)\\s+(сообщени|уведомлени).*")) ||
+                normBody.matches(Regex("^у вас\\s+.*(сообщени|уведомлени).*")) ||
+                normBody.matches(Regex("^непрочитанн.*")) ||
+                normBody.matches(Regex("^\\d+\\s+unread.*")) ||
+                normBody.matches(Regex("^(загрузка|синхронизация|обновление|loading)(\\.\\.\\.|…)?$"))
     }
 
     private fun resolveSpokenAppName(prefs: SharedPreferences, pkg: String): String {
@@ -299,12 +575,10 @@ class NotificationListener : NotificationListenerService() {
         }
 
         cleaned = cleaned.replace(Regex("\\s+"), " ").trim()
-
         val maxLen = prefs.getInt("max_message_length", 120).coerceIn(40, 300)
         if (cleaned.length > maxLen) {
             cleaned = cleaned.take(maxLen).trimEnd() + "…"
         }
-
         return cleaned
     }
 
@@ -410,7 +684,6 @@ class NotificationListener : NotificationListenerService() {
         if (rule == "all") return true
         val audioManager = context.getSystemService(Context.AUDIO_SERVICE) as AudioManager
         val outputs = audioManager.getDevices(AudioManager.GET_DEVICES_OUTPUTS)
-
         val hasBluetooth = outputs.any {
             it.type == AudioDeviceInfo.TYPE_BLUETOOTH_A2DP ||
                     it.type == AudioDeviceInfo.TYPE_BLUETOOTH_SCO ||
@@ -422,7 +695,6 @@ class NotificationListener : NotificationListenerService() {
                     it.type == AudioDeviceInfo.TYPE_WIRED_HEADPHONES ||
                     it.type == AudioDeviceInfo.TYPE_USB_HEADSET
         }
-
         return when (rule) {
             "bluetooth_only" -> hasBluetooth
             "headphones_only" -> hasBluetooth || hasWired
@@ -443,5 +715,13 @@ class NotificationListener : NotificationListenerService() {
         } else {
             nowMin >= startMin || nowMin < endMin
         }
+    }
+
+    companion object {
+        private const val CONTENT_DEDUP_MS = 6000L
+        private const val SPOKEN_PHRASE_DEDUP_MS = 5000L
+        private const val GENERIC_SUPPRESS_AFTER_REAL_MS = 6000L
+        private const val CACHE_TTL_MS = 60_000L
+        private const val ACTIVE_TTL_MS = 600_000L
     }
 }

@@ -236,7 +236,7 @@
                             android:id="@+id/tvSubscriptionStatus"
                             android:layout_width="wrap_content"
                             android:layout_height="wrap_content"
-                            android:text="Пробный период: 3 дня"
+                            android:text="Пробный период: 7 дней"
                             android:textColor="@color/vn_text_primary"
                             android:textSize="14sp"
                             android:textStyle="bold" />

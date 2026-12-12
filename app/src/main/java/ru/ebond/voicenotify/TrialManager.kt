@@ -4,14 +4,21 @@ import android.content.Context
 import java.util.concurrent.TimeUnit
 
 object TrialManager {
+
+    // true — бесплатная тестовая версия для RuStore (триал и оплата отключены).
+    // После открытия ИП и настройки товара pro_forever в RuStore переключите на false.
+    const val IS_FREE_TEST_MODE = true
+
     private const val MAIN_PREFS = "VoiceNotifyPrefs"
     private const val LEGACY_PREFS = "TrialPrefs"
     private const val KEY_FIRST_LAUNCH = "first_launch_time"
     private const val KEY_LEGACY_INSTALL = "install_time"
     private const val KEY_IS_PRO = "is_pro"
-    private const val TRIAL_DAYS = 3
+    private const val TRIAL_DAYS = 7
 
     fun initTrial(context: Context) {
+        if (IS_FREE_TEST_MODE) return
+
         val main = context.getSharedPreferences(MAIN_PREFS, Context.MODE_PRIVATE)
         val legacy = context.getSharedPreferences(LEGACY_PREFS, Context.MODE_PRIVATE)
 
@@ -46,12 +53,13 @@ object TrialManager {
     }
 
     fun isAccessAllowed(context: Context): Boolean {
+        if (IS_FREE_TEST_MODE) return true
         if (isPro(context)) return true
         return getDaysLeft(context) > 0
     }
 
     fun getDaysLeft(context: Context): Int {
-        if (isPro(context)) return 999
+        if (IS_FREE_TEST_MODE || isPro(context)) return 999
         initTrial(context)
         val main = context.getSharedPreferences(MAIN_PREFS, Context.MODE_PRIVATE)
         val installTime = main.getLong(KEY_FIRST_LAUNCH, System.currentTimeMillis())
